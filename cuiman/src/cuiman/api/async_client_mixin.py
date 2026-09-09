@@ -5,18 +5,20 @@
 import asyncio
 import threading
 import warnings
-from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload, Literal, Optional
 
 import httpx2
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 
+from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     JobInfo,
     JobResults,
     JobStatus,
     ProcessDescription,
     QualifiedValue,
+    ProcessSummary,
 )
 from gavicore.util.request import ExecutionRequest
 
@@ -226,6 +228,41 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
 
     @abstractmethod
     async def get_job_results(self, job_id: str, **kwargs: Any) -> JobResults:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    async def deploy_process(
+        self,
+        content: bytes,
+        encoding: Literal[
+            "application/cwl", "application/cwl+json", "application/cwl+yaml"
+        ],
+        w: str | None = None,
+        **kwargs: Any,
+    ) -> Optional[ProcessSummary]:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    async def replace_process(
+        self,
+        process_id: str,
+        content: bytes,
+        encoding: Literal[
+            "application/cwl", "application/cwl+json", "application/cwl+yaml"
+        ],
+        w: str | None = None,
+        **kwargs: Any,
+    ) -> Optional[ProcessSummary]:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    async def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    async def get_formal_description(
+        self, process_id: str, **kwargs: Any
+    ) -> OgcApplicationPackage:
         """Will be overridden by the actual client class."""
 
     async def create_execution_request(

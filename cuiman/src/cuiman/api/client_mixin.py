@@ -6,19 +6,21 @@ import asyncio
 import threading
 import time
 import warnings
-from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload, Literal, Optional
 
 import httpx2
 from authlib.integrations.base_client.errors import InvalidTokenError
 from authlib.integrations.httpx_client import OAuth2Client
 
+from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     JobInfo,
     JobResults,
     JobStatus,
     ProcessDescription,
     QualifiedValue,
+    ProcessSummary,
 )
 from gavicore.util.request import ExecutionRequest
 from gavicore.util.runsync import run_sync
@@ -181,6 +183,41 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
 
     @abstractmethod
     def get_job_results(self, job_id: str, **kwargs: Any) -> JobResults:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    def deploy_process(
+        self,
+        content: bytes,
+        encoding: Literal[
+            "application/cwl", "application/cwl+json", "application/cwl+yaml"
+        ],
+        w: str | None = None,
+        **kwargs: Any,
+    ) -> Optional[ProcessSummary]:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    def replace_process(
+        self,
+        process_id: str,
+        content: bytes,
+        encoding: Literal[
+            "application/cwl", "application/cwl+json", "application/cwl+yaml"
+        ],
+        w: str | None = None,
+        **kwargs: Any,
+    ) -> Optional[ProcessSummary]:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
+        """Will be overridden by the actual client class."""
+
+    @abstractmethod
+    def get_formal_description(
+        self, process_id: str, **kwargs: Any
+    ) -> OgcApplicationPackage:
         """Will be overridden by the actual client class."""
 
     def create_execution_request(
