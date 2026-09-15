@@ -2,6 +2,11 @@
 
 ### Enhancements
 
+- **Cuiman** client now supports deploy, replace, undeploy operations as well
+  as querying the formal description of mutable processes for servers that
+  implement the relevant DRU enpoints. This comes with the restriction that
+  only EOAP-based encodings are supported as of now. (#219)
+
 - Established a plugin architecture based on standard entry points. (#274)
   The following entry points have been introduced and can now be used to 
   specify Eozilla extensions by a plugin package's `pyproject.toml`:
