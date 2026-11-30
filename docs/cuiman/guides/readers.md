@@ -19,12 +19,23 @@ This precedence also applies to GeoTIFF/COG outputs with media type
 without interpreting its geospatial metadata. For a georeferenced xarray Dataset,
 pass `reader_id="xarray"` or `data_type=xr.Dataset` (with `import xarray as xr`).
 Install a compatible raster backend, such as `rioxarray`, which uses `rasterio`
-and provides xarray's `engine="rasterio"` backend. For example:
+and provides xarray's `engine="rasterio"` backend. Use the service URL and the ID
+of a completed job with a GeoTIFF output.
 
 ```python
-dataset = client.read_job_result(
-    job_id, reader_id="xarray", engine="rasterio"
-)
+from cuiman import Client
+
+client = Client(api_url="http://localhost:8008", auth={"auth_type": "none"})
+try:
+    dataset = client.read_job_result(
+        "your-completed-geotiff-job-id", reader_id="xarray", engine="rasterio"
+    )
+    try:
+        print(dataset.sizes)
+    finally:
+        dataset.close()
+finally:
+    client.close()
 ```
 
 Selecting the xarray reader does not install a backend. Without a compatible
