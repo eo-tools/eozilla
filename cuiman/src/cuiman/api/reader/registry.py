@@ -4,10 +4,14 @@
 
 from typing import Callable, TypeAlias
 
+from gavicore.util.dynimp import get_extensions
+
 from .reader import JobResultReader, assert_reader_type_valid
 
 JobResultReaderType: TypeAlias = type[JobResultReader]
 """A concrete job result reader class."""
+
+_ENTRY_POINT_GROUP = "eozilla.cuiman.job_result_readers"
 
 
 class JobResultReaderRegistry:
@@ -18,7 +22,7 @@ class JobResultReaderRegistry:
 
     @classmethod
     def create_default(cls) -> "JobResultReaderRegistry":
-        """Create a registry that includes default job result readers."""
+        """Create a registry with installed entry-point readers and built-ins."""
         from .impl import (
             GeopandasDataFrameReader,
             ImageReader,
@@ -34,6 +38,17 @@ class JobResultReaderRegistry:
         # Prefer Pillow for images before the generic dataset reader.
         registry.register(ImageReader)
         registry.register(StacJobResultReader)
+        # Discovery checks subclasses without instantiating the base class.
+        for name, reader_type in get_extensions(
+            _ENTRY_POINT_GROUP,
+            JobResultReader,  # type: ignore[type-abstract]
+        ):
+            if name != reader_type.reader_id:
+                raise ValueError(
+                    f"Entry point {name!r} in group {_ENTRY_POINT_GROUP!r} must "
+                    f"match the reader_id {reader_type.reader_id!r}."
+                )
+            registry.register(reader_type)
         return registry
 
     @property

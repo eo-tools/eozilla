@@ -116,7 +116,8 @@ class ClientConfig(BaseSettings):
 
     Declare an iterable in a subclass. It is captured as a tuple at class creation
     so generators can be inherited safely. Readers are registered after the
-    built-ins, in iteration order, so the last entry is tried first.
+    built-ins and installed entry-point readers, in iteration order, so the
+    last entry is tried first.
     Each class's registry is initialized on first use; later changes should use
     ``register_job_result_reader()``.
     This class attribute is excluded from configuration settings and persistence.
@@ -565,7 +566,8 @@ class ClientConfig(BaseSettings):
         """
         Get the registry for readers that are used to read job results.
 
-        Each class starts with the built-ins and its ``extra_job_result_readers``.
+        Each class starts with the built-ins, installed entry-point readers,
+        and its ``extra_job_result_readers``.
         Use it to register further custom readers for special job results.
 
         Note that the registry contains types/classes, not instances.
