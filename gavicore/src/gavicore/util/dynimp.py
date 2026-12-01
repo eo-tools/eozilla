@@ -2,12 +2,35 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+import builtins
 import importlib
+from importlib.metadata import entry_points
+from inspect import isclass
 from typing import Optional, TypeVar
 
-_type_fn = type
-
 T = TypeVar("T")
+
+
+# noinspection PyShadowingBuiltins
+def get_extensions(name: str, type: type[T]) -> list[tuple[str, type[T]]]:
+    """Load the installed extension classes in the entry point group `name`.
+
+    Return (entry point name, class) pairs, or an empty list if the group
+    has no entries. Raise `TypeError` if an entry points to something other
+    than a class compatible with `type`. Errors while loading an entry point
+    propagate to the caller.
+    """
+    extensions: list[tuple[str, builtins.type[T]]] = []
+    for entry_point in entry_points(group=name):
+        extension: object = entry_point.load()
+        if not isclass(extension) or not issubclass(extension, type):
+            raise TypeError(
+                f"Entry point {entry_point.name!r} in group {name!r} "
+                f"must refer to a subclass of {type.__qualname__}, "
+                f"but points to {entry_point.value!r}."
+            )
+        extensions.append((entry_point.name, extension))
+    return extensions
 
 
 # noinspection PyShadowingBuiltins
@@ -66,7 +89,7 @@ def import_value(
     if not isinstance(value, type):
         raise TypeError(
             f"The reference {ref!r} should refer to a {name} of type "
-            f"{type.__name__}, but got type {_type_fn(value).__name__}."
+            f"{type.__name__}, but got type {builtins.type(value).__name__}."
         )
 
     return value

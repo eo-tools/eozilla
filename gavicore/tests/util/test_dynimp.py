@@ -3,13 +3,61 @@
 #  https://opensource.org/license/apache-2-0.
 
 import unittest
+from collections import Counter
+from pathlib import Path
 
 import pytest
 
-from gavicore.util.dynimp import import_value
+from gavicore.util.dynimp import get_extensions, import_value
 
 my_nice_number = 137
 my_nice_string = "137"
+
+
+@pytest.fixture
+def extension_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dist_info = tmp_path / "dynimp_test_extensions-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Name: dynimp-test-extensions\nVersion: 1.0\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[dynimp_test.mappings]\n"
+        "counter = collections:Counter\n"
+        "plain = builtins:dict\n"
+        "[dynimp_test.unrelated_class]\n"
+        "wrong = builtins:list\n"
+        "[dynimp_test.non_class]\n"
+        "wrong = builtins:len\n"
+        "[dynimp_test.unloadable]\n"
+        "missing = builtins:missing_extension\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+
+@pytest.mark.usefixtures("extension_distribution")
+def test_get_extensions() -> None:
+    assert get_extensions("dynimp_test.mappings", dict) == [
+        ("counter", Counter),
+        ("plain", dict),
+    ]
+    assert get_extensions("dynimp_test.empty", dict) == []
+
+
+@pytest.mark.usefixtures("extension_distribution")
+@pytest.mark.parametrize(
+    "group", ["dynimp_test.unrelated_class", "dynimp_test.non_class"]
+)
+def test_get_extensions_rejects_an_invalid_target(group: str) -> None:
+    with pytest.raises(TypeError, match="'wrong'.*must refer to a subclass of dict"):
+        get_extensions(group, dict)
+
+
+@pytest.mark.usefixtures("extension_distribution")
+def test_get_extensions_propagates_load_errors() -> None:
+    with pytest.raises(AttributeError, match="missing_extension"):
+        get_extensions("dynimp_test.unloadable", dict)
 
 
 class ImportAttributeTest(unittest.TestCase):
