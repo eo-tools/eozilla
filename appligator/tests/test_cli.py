@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
 from appligator import __version__
@@ -16,6 +17,84 @@ from procodile import ProcessRegistry
 from procodile.cli import new_cli
 
 runner = CliRunner()
+
+
+@pytest.fixture
+def installed_generator(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "test_appligator_generator.py").write_text(
+        "import typer\n"
+        "from typing import Annotated\n"
+        "\n"
+        "def generate(count: Annotated[int, typer.Option(min=1)] = 1):\n"
+        "    typer.echo(f'Generated {count}')\n",
+        encoding="utf-8",
+    )
+    for package, registrations in (
+        (
+            "test_appligator_generator",
+            "example = test_appligator_generator:generate\n"
+            "broken = missing_generator:generate\n"
+            "invalid = builtins:__name__\n"
+            "duplicate = missing_generator:generate\n",
+        ),
+        ("test_appligator_duplicate", "duplicate = other_missing_generator:generate\n"),
+    ):
+        dist_info = tmp_path / f"{package}-1.0.dist-info"
+        dist_info.mkdir()
+        (dist_info / "METADATA").write_text(
+            f"Name: {package}\nVersion: 1.0\n", encoding="utf-8"
+        )
+        (dist_info / "entry_points.txt").write_text(
+            f"[eozilla.appligator.generators]\n{registrations}", encoding="utf-8"
+        )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+
+@pytest.mark.usefixtures("installed_generator")
+def test_generator_listing_and_typed_options():
+    with patch("appligator.cli.load_extension", side_effect=AssertionError):
+        assert runner.invoke(cli, ["--help"]).exit_code == 0
+        assert runner.invoke(cli, ["--version"]).exit_code == 0
+        listing = runner.invoke(cli, ["generate", "--help"])
+    assert listing.exit_code == 0, listing.exception
+    assert "example" in listing.output
+    assert "broken" in listing.output
+    assert "--dags-folder" not in listing.output
+
+    help_result = runner.invoke(cli, ["generate", "example", "--help"])
+    assert help_result.exit_code == 0, help_result.exception
+    assert "--count" in help_result.output
+    assert "--dags-folder" not in help_result.output
+
+    result = runner.invoke(cli, ["generate", "example", "--count", "2"])
+    assert result.exit_code == 0, result.exception
+    assert result.output == "Generated 2\n"
+    assert runner.invoke(cli, ["generate", "example", "--count", "0"]).exit_code == 2
+
+
+@pytest.mark.usefixtures("installed_generator")
+@pytest.mark.parametrize(
+    "name,message",
+    [
+        ("missing", "Unknown generator 'missing'"),
+        ("duplicate", "Duplicate generator 'duplicate'"),
+        ("broken", "Cannot load generator 'broken'"),
+        ("invalid", "Generator 'invalid'"),
+    ],
+)
+def test_generator_errors(name: str, message: str):
+    result = runner.invoke(cli, ["generate", name])
+    assert result.exit_code == 2
+    assert message in result.output
+
+
+def test_legacy_registry_named_generate(tmp_path: Path):
+    with patch.object(
+        ProcessRegistry, "resolve_reference", return_value=ProcessRegistry()
+    ) as resolve:
+        result = runner.invoke(cli, ["--dags-folder", str(tmp_path), "--", "generate"])
+    assert result.exit_code == 0, result.exception
+    resolve.assert_called_once_with("generate")
 
 
 def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatch):
@@ -59,6 +138,13 @@ def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatc
     assert result.exit_code == 0, result.exception
     assert (dags_folder / "plugin_process.py").is_file()
 
+    selected_folder = tmp_path / "selected-dags"
+    result = runner.invoke(
+        cli, ["generate", "airflow", name, "--dags-folder", str(selected_folder)]
+    )
+    assert result.exit_code == 0, result.exception
+    assert (selected_folder / "plugin_process.py").is_file()
+
 
 class CliTest(TestCase):
     def test_help(self):
@@ -72,6 +158,11 @@ class CliTest(TestCase):
 
     def test_version(self):
         result = runner.invoke(cli, ["--version"])
+        self.assertEqual(0, result.exit_code)
+        self.assertEqual(__version__ + "\n", result.output)
+
+    def test_version_with_legacy_options(self):
+        result = runner.invoke(cli, ["--version", "--dags-folder", "."])
         self.assertEqual(0, result.exit_code)
         self.assertEqual(__version__ + "\n", result.output)
 
@@ -214,14 +305,19 @@ class CliTest(TestCase):
 
     def test_no_skip_build_calls_gen_image(self):
         """Exercises the --no-skip-build path (gen_image call)."""
-        with patch(
-            "appligator.airflow.gen_image.gen_image",
-            return_value="built-image:latest",
-        ) as mock_gen_image:
-            with tempfile.TemporaryDirectory() as tmpdir:
+        for prefix in ([], ["generate", "airflow"]):
+            with (
+                self.subTest(prefix=prefix),
+                patch(
+                    "appligator.airflow.gen_image.gen_image",
+                    return_value="built-image:latest",
+                ) as mock_gen_image,
+                tempfile.TemporaryDirectory() as tmpdir,
+            ):
                 result = runner.invoke(
                     cli,
                     [
+                        *prefix,
                         "wraptile.services.local.testing:service.process_registry",
                         "--dags-folder",
                         tmpdir,

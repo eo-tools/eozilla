@@ -57,10 +57,13 @@ to `appligator` and choose a destination DAGs folder.
 [Publishing a process registry](../procodile/usage.md#publishing-a-process-registry)
 
 ```commandline
-appligator my_app.processes:registry \
+appligator generate airflow my_app.processes:registry \
     --dags-folder /path/to/airflow/dags \
     --image-name myrepo/myimage:latest
 ```
+
+The existing `appligator my_app.processes:registry` form also selects Airflow.
+Run `appligator generate airflow --help` for the supported options.
 
 For each process in the registry, Appligator writes a standalone Python DAG
 file to `--dags-folder`. The file name defaults to `<process_id>.py`; use
@@ -73,7 +76,7 @@ By default, `--skip-build` is active and no image is built. To build the image
 as part of the same run, add `--no-skip-build`:
 
 ```commandline
-appligator my_app.processes:registry \
+appligator generate airflow my_app.processes:registry \
     --dags-folder /path/to/airflow/dags \
     --image-name myrepo/myimage:latest \
     --no-skip-build
@@ -84,7 +87,20 @@ For production, build a pixi-based image separately using
 This produces a lean, reproducible two-stage image and lets you control when
 and how the build happens (e.g. in a CI pipeline).
 
----
+## Registering a generator
+
+Export a Python function whose parameters declare its CLI arguments and options
+using Typer. Register the function in the generator package's `pyproject.toml`.
+
+```toml
+[project.entry-points."eozilla.appligator.generators"]
+example = "my_package.cli:generate"
+```
+
+After installing the package, `appligator generate --help` lists `example`.
+`appligator generate example --help` loads the function and describes its
+parameters. The function can call the package's Python generation logic.
+[Typer command options](https://typer.tiangolo.com/tutorial/commands/options/)
 
 ## Kubernetes configuration
 
