@@ -23,7 +23,7 @@ from gavicore.models.core import (
     ProcessList,
     ProcessRequest,
 )
-from gavicore.util.testing import set_env
+from gavicore.util.testing import set_env, set_env_cm
 from procodile import Job, Process
 from wraptile.exceptions import ServiceException
 from wraptile.main import app
@@ -186,7 +186,8 @@ class LocalServiceTest(IsolatedAsyncioTestCase):
         )
 
     async def test_get_job_results_with_process_pool(self):
-        self.service.configure(processes=True, max_workers=1)
+        with set_env_cm(EOZILLA_SERVICE="testing --processes --max-workers=1"):
+            self.service = LocalService.load()
         try:
             job_info = await self.service.execute_process(
                 process_id="primes_between",

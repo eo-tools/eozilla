@@ -2,6 +2,7 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+import os
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -53,16 +54,13 @@ class CliTest(TestCase):
 
     @patch("uvicorn.run")
     def test_run(self, mock: MagicMock):
-        result = runner.invoke(
-            cli,
-            [
-                "run",
-                "--",
-                "wraptile.services.local.testing:service",
-                "--processes",
-                "--max-workers=4",
-            ],
-        )
+        with set_env_cm(**{ENV_VAR_SERVICE: None}):
+            result = runner.invoke(
+                cli, ["run", "--", "testing", "--processes", "--max-workers=4"]
+            )
+            self.assertEqual(
+                "testing --processes --max-workers=4", os.environ.get(ENV_VAR_SERVICE)
+            )
         self.assertEqual(0, result.exit_code)
         mock.assert_called_with(
             "wraptile.main:app", host="127.0.0.1", port=8008, reload=False
