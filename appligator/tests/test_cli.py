@@ -9,6 +9,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import pytest
+from rich.text import Text
 from typer.testing import CliRunner
 
 from appligator import __version__
@@ -57,14 +58,16 @@ def test_generator_listing_and_typed_options():
         assert runner.invoke(cli, ["--version"]).exit_code == 0
         listing = runner.invoke(cli, ["generate", "--help"])
     assert listing.exit_code == 0, listing.exception
-    assert "example" in listing.output
-    assert "broken" in listing.output
-    assert "--dags-folder" not in listing.output
+    listing_text = Text.from_ansi(listing.output).plain
+    assert "example" in listing_text
+    assert "broken" in listing_text
+    assert "--dags-folder" not in listing_text
 
     help_result = runner.invoke(cli, ["generate", "example", "--help"])
     assert help_result.exit_code == 0, help_result.exception
-    assert "--count" in help_result.output
-    assert "--dags-folder" not in help_result.output
+    help_text = Text.from_ansi(help_result.output).plain
+    assert "--count" in help_text
+    assert "--dags-folder" not in help_text
 
     result = runner.invoke(cli, ["generate", "example", "--count", "2"])
     assert result.exit_code == 0, result.exception
