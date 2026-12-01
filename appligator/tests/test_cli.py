@@ -10,6 +10,9 @@ from unittest.mock import patch
 
 import pytest
 from rich.text import Text
+from typer import Context
+from typer.core import TyperGroup
+from typer.main import get_command
 from typer.testing import CliRunner
 
 from appligator import __version__
@@ -89,6 +92,34 @@ def test_generator_errors(name: str, message: str):
     result = runner.invoke(cli, ["generate", name])
     assert result.exit_code == 2
     assert message in result.output
+
+
+@pytest.mark.usefixtures("installed_generator")
+def test_generator_command_lookup_returns_none_for_unknown_name():
+    """Look up generator names through Typer's metadata-only command interface."""
+    root = get_command(cli)
+    assert isinstance(root, TyperGroup)
+    with Context(root) as root_context:
+        generate = root.get_command(root_context, "generate")
+        assert isinstance(generate, TyperGroup)
+        with Context(generate, parent=root_context) as generate_context:
+            assert generate.get_command(generate_context, "not-registered") is None
+
+
+@pytest.mark.usefixtures("installed_generator")
+def test_shell_completion_recovers_from_generator_load_error():
+    """Complete an option after a broken generator using Bash's completion request."""
+    result = runner.invoke(
+        cli,
+        prog_name="appligator",
+        env={
+            "_APPLIGATOR_COMPLETE": "complete_bash",
+            "COMP_WORDS": "appligator generate broken --",
+            "COMP_CWORD": "3",
+        },
+    )
+    assert result.exit_code == 0, result.exception
+    assert result.output.splitlines() == ["--help"]
 
 
 def test_legacy_registry_named_generate(tmp_path: Path):
