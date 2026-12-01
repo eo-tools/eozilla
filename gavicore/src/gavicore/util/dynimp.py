@@ -34,6 +34,39 @@ def get_extensions(name: str, type: type[T]) -> list[tuple[str, type[T]]]:
 
 
 # noinspection PyShadowingBuiltins
+def load_extension(
+    group: str, name: str, *, type: type[T], kind: str = "extension"
+) -> T:
+    """Load a named entry point from `group` and validate its instance type.
+
+    Raise `ValueError` for a missing, duplicate, or unloadable entry point and
+    `TypeError` for an incompatible object. Use `kind` to label diagnostics.
+    """
+    matches = tuple(entry_points(group=group, name=name))
+    if not matches:
+        raise ValueError(f"Unknown {kind} {name!r} in entry-point group {group!r}.")
+    if len(matches) > 1:
+        targets = ", ".join(repr(entry_point.value) for entry_point in matches)
+        raise ValueError(
+            f"Duplicate {kind} {name!r} in entry-point group {group!r}: {targets}."
+        )
+
+    (entry_point,) = matches
+    try:
+        value: object = entry_point.load()
+    except Exception as e:
+        raise ValueError(
+            f"Cannot load {kind} {name!r} from {entry_point.value!r}."
+        ) from e
+    if not isinstance(value, type):
+        raise TypeError(
+            f"{kind.capitalize()} {name!r} from {entry_point.value!r} must be an "
+            f"instance of {type.__name__}, but got type {builtins.type(value).__name__}."
+        )
+    return value
+
+
+# noinspection PyShadowingBuiltins
 def import_value(
     ref: str,
     *,

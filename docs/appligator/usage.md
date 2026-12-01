@@ -52,8 +52,9 @@ def my_workflow(path: str, factor: float = 1.0) -> dict:
 
 ### 2. Generate Airflow DAG files
 
-Point `appligator` at the registry using the `module.path:attribute` notation
-and choose a destination DAGs folder:
+Pass the installed registry name or a direct `module.path:attribute` reference
+to `appligator` and choose a destination DAGs folder.
+[Publishing a process registry](../procodile/usage.md#publishing-a-process-registry)
 
 ```commandline
 appligator my_app.processes:registry \

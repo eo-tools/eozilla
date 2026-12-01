@@ -5,9 +5,13 @@
 - Established a plugin architecture based on standard entry points. (#274)
   The following entry points have been introduced and can now be used to 
   specify Eozilla extensions by a plugin package's `pyproject.toml`:
-  - `eozilla.cuiman.job_result_readers`: for **Cuiman** job result openers. (#270) 
-  - `eozilla.wraptile.services`: for **Wraptile** services, including the built-in
-    `testing` service. (#272)
+  - **Cuiman** discovers job result openers through entry point
+    `eozilla.cuiman.job_result_readers`. (#270) 
+  - **Wraptile** discovers services through `eozilla.wraptile.services`.
+    Wraptile registers its existing local testing service as `testing`, so it
+    can be started with `wraptile run -- testing`. (#272)
+  - **Procodile** and **Appligator** discover used process registries through 
+    `eozilla.procodile.process_registries`. (#271)
 
 - The **Cuiman** client's opener API has been revised. (#243)
   The changes are  

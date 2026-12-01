@@ -6,7 +6,6 @@ import logging
 import os
 import shlex
 from abc import ABC
-from importlib.metadata import entry_points
 from typing import Optional, Self
 
 import fastapi
@@ -20,7 +19,7 @@ from gavicore.models.core import (
 )
 from gavicore.service.core import Service
 from gavicore.service.dru import DruService
-from gavicore.util.dynimp import import_value
+from gavicore.util.dynimp import import_value, load_extension
 from wraptile.constants import ENV_VAR_SERVICE
 from wraptile.exceptions import ServiceConfigException
 
@@ -54,32 +53,7 @@ class ServiceBase(Service, ABC):
                 example="path.to.module:service",
             )
 
-        matches = tuple(entry_points(group=_ENTRY_POINT_GROUP, name=service_ref))
-        if not matches:
-            raise ValueError(
-                f"Unknown service {service_ref!r} in entry-point group "
-                f"{_ENTRY_POINT_GROUP!r}."
-            )
-        if len(matches) > 1:
-            targets = ", ".join(repr(entry_point.value) for entry_point in matches)
-            raise ValueError(
-                f"Duplicate service {service_ref!r} in entry-point group "
-                f"{_ENTRY_POINT_GROUP!r}: {targets}."
-            )
-
-        (entry_point,) = matches
-        try:
-            service: object = entry_point.load()
-        except Exception as e:
-            raise ValueError(
-                f"Cannot load service {service_ref!r} from {entry_point.value!r}."
-            ) from e
-        if not isinstance(service, cls):
-            raise TypeError(
-                f"Service {service_ref!r} from {entry_point.value!r} must be an "
-                f"instance of {cls.__name__}, but got type {type(service).__name__}."
-            )
-        return service
+        return load_extension(_ENTRY_POINT_GROUP, service_ref, type=cls, kind="service")
 
     @classmethod
     def load(cls) -> "ServiceBase":

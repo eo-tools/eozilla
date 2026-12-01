@@ -50,7 +50,7 @@ def new_cli(
     Get the CLI instance configured to use the process registry
     that is given either by
 
-    - a reference of the form "path.to.module:attribute",
+    - an installed registry name or a reference of the form "path.to.module:attribute",
     - or process registry instance,
     - or as a no-arg process registry getter function.
 
@@ -69,7 +69,7 @@ def new_cli(
 
     Args:
         name: The name of the CLI application.
-        registry: A registry reference string,
+        registry: An installed registry name or a registry reference string,
             or a registry instance, or a no-arg
             function that returns a registry instance.
         help: Optional CLI application help text. If not provided, the default
@@ -229,12 +229,9 @@ def _parse_process_registry_getter(
     if isinstance(process_registry, str):
 
         def process_registry_getter():
-            from gavicore.util.dynimp import import_value
             from procodile import ProcessRegistry
 
-            return import_value(
-                process_registry, name="process registry", type=ProcessRegistry
-            )
+            return ProcessRegistry.resolve_reference(process_registry)
 
         return process_registry_getter
 

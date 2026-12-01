@@ -218,7 +218,7 @@ class ServiceBaseTest(TestCase):
         with (
             set_env_cm(**{ENV_VAR_SERVICE: "dru --threads --workers=4"}),
             patch(
-                "wraptile.services.base.service_base.entry_points",
+                "gavicore.util.dynimp.entry_points",
                 return_value=[entry_point],
             ) as discover,
             patch("wraptile.app.app", route_app),
@@ -267,7 +267,7 @@ def test_load_rejects_invalid_service_entry_points(targets, message):
     ]
     with (
         set_env_cm(**{ENV_VAR_SERVICE: "plugin"}),
-        patch("wraptile.services.base.service_base.entry_points", return_value=entries),
+        patch("gavicore.util.dynimp.entry_points", return_value=entries),
         pytest.raises(ServiceConfigException, match=message),
     ):
         ServiceBase.load()

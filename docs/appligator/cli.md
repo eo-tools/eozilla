@@ -4,11 +4,8 @@ Generate various application formats from your processes.
 
 WARNING: This tool is under development and subject to change anytime.
 
-Currently, it expects a _process registry_ as input, which must be
-provided in form a Python module path plus an attribute path separated
-by a colon: "my.module.path:my.registry_obj". The type of the registry
-must be `procodile.ProcessRegistry`. In the future the tool will be
-able to handle other input types.
+Provide a `procodile.ProcessRegistry` by its installed entry-point name
+or a direct reference such as `my.module.path:my.registry_obj`.
 
 It is also currently limited to generating DAGs for Airflow 3+.
 The plan is to extend it to also output Docker images with or
@@ -22,7 +19,7 @@ $ appligator [OPTIONS] [PROCESS_REGISTRY_SPEC]
 
 **Arguments**:
 
-* `[PROCESS_REGISTRY_SPEC]`: Process registry specification. For example 'wraptile.services.local.testing:service.process_registry'.
+* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as 'wraptile.services.local.testing:service.process_registry'.
 
 **Options**:
 

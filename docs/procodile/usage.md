@@ -160,6 +160,21 @@ you can run your CLI as an executable and `my-app --help` will output:
 
 ![process-cli.png](../assets/process-cli.png)
 
+## Publishing a process registry
+
+Export a `ProcessRegistry` instance and register it in the package's
+`pyproject.toml`.
+
+```toml
+[project.entry-points."eozilla.procodile.process_registries"]
+my_processes = "my_app.processes:registry"
+```
+
+After installing the package, pass `registry="my_processes"` to `new_cli()`
+or load it in Python with `ProcessRegistry.resolve_reference("my_processes")`.
+Both accept the direct reference `my_app.processes:registry` as well. A lookup
+by name imports only the selected registry.
+
 ## Usage Example
 
 ### Example project setup

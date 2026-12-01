@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from gavicore.util.dynimp import get_extensions, import_value
+from gavicore.util.dynimp import get_extensions, import_value, load_extension
 
 my_nice_number = 137
 my_nice_string = "137"
@@ -30,7 +30,11 @@ def extension_distribution(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
         "[dynimp_test.non_class]\n"
         "wrong = builtins:len\n"
         "[dynimp_test.unloadable]\n"
-        "missing = builtins:missing_extension\n",
+        "missing = builtins:missing_extension\n"
+        "[dynimp_test.instances]\n"
+        f"number = {__name__}:my_nice_number\n"
+        f"text = {__name__}:my_nice_string\n"
+        "unloadable = builtins:missing_extension\n",
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
@@ -58,6 +62,40 @@ def test_get_extensions_rejects_an_invalid_target(group: str) -> None:
 def test_get_extensions_propagates_load_errors() -> None:
     with pytest.raises(AttributeError, match="missing_extension"):
         get_extensions("dynimp_test.unloadable", dict)
+
+
+@pytest.mark.usefixtures("extension_distribution")
+def test_load_extension_loads_only_the_named_instance() -> None:
+    assert load_extension("dynimp_test.instances", "number", type=int) == my_nice_number
+
+
+@pytest.mark.usefixtures("extension_distribution")
+@pytest.mark.parametrize(
+    "name,error,message",
+    [
+        ("unknown", ValueError, "Unknown extension 'unknown'.*dynimp_test.instances"),
+        ("unloadable", ValueError, "Cannot load extension 'unloadable'"),
+        ("text", TypeError, "Extension 'text'.*must be an instance of int"),
+    ],
+)
+def test_load_extension_reports_invalid_registrations(name, error, message) -> None:
+    with pytest.raises(error, match=message):
+        load_extension("dynimp_test.instances", name, type=int)
+
+
+@pytest.mark.usefixtures("extension_distribution")
+def test_load_extension_rejects_duplicate_names_before_loading(tmp_path: Path) -> None:
+    dist_info = tmp_path / "dynimp_other_extensions-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Name: dynimp-other-extensions\nVersion: 1.0\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[dynimp_test.instances]\nnumber = builtins:missing_extension\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Duplicate extension 'number'"):
+        load_extension("dynimp_test.instances", "number", type=int)
 
 
 class ImportAttributeTest(unittest.TestCase):
