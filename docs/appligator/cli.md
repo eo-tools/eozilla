@@ -2,6 +2,11 @@
 
 Generate various application formats from your processes.
 
+Run `appligator generate --help` to list installed generators. Run
+`appligator generate <name> --help` to see the selected generator's options.
+
+## Airflow generator
+
 WARNING: This tool is under development and subject to change anytime.
 
 Provide a `procodile.ProcessRegistry` by its installed entry-point name
@@ -14,8 +19,12 @@ without metadata such as the OGC CWL standard (= EOAP).
 **Usage**:
 
 ```console
+$ appligator generate airflow [OPTIONS] [PROCESS_REGISTRY_SPEC]
 $ appligator [OPTIONS] [PROCESS_REGISTRY_SPEC]
 ```
+
+Both forms use the Airflow generator and accept the same generation options.
+Use the second form with `--` before a registry named `generate`.
 
 **Arguments**:
 
