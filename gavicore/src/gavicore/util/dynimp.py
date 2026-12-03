@@ -13,12 +13,24 @@ T = TypeVar("T")
 
 # noinspection PyShadowingBuiltins
 def get_extensions(name: str, type: type[T]) -> list[tuple[str, type[T]]]:
-    """Load the installed extension classes in the entry point group `name`.
+    """
+    Load the installed extension classes in an entry point group.
 
-    Return (entry point name, class) pairs, or an empty list if the group
-    has no entries. Raise `TypeError` if an entry points to something other
-    than a class compatible with `type`. Errors while loading an entry point
-    propagate to the caller.
+    Args:
+        name: The entry point group to search.
+        type: The expected base class of each extension.
+
+    Returns:
+        A list of (entry point name, extension class) pairs, or an empty list
+        if the group has no entries.
+
+    Raises:
+        TypeError: If an entry point refers to a non-class value or an
+            incompatible class.
+        ImportError: If an entry point's module cannot be imported.
+        AttributeError: If an entry point's target attribute is missing.
+
+    Other exceptions raised while loading an entry point propagate to the caller.
     """
     extensions: list[tuple[str, builtins.type[T]]] = []
     for entry_point in entry_points(group=name):
@@ -37,10 +49,22 @@ def get_extensions(name: str, type: type[T]) -> list[tuple[str, type[T]]]:
 def load_extension(
     group: str, name: str, *, type: type[T], kind: str = "extension"
 ) -> T:
-    """Load a named entry point from `group` and validate its instance type.
+    """
+    Load a named entry point and validate its instance type.
 
-    Raise `ValueError` for a missing, duplicate, or unloadable entry point and
-    `TypeError` for an incompatible object. Use `kind` to label diagnostics.
+    Args:
+        group: The entry point group to search.
+        name: The name of the entry point to load.
+        type: The expected type of the loaded object.
+        kind: A label for the extension in error messages.
+
+    Returns:
+        The loaded object of the expected type.
+
+    Raises:
+        ValueError: If the entry point is missing, registered more than once,
+            or fails to load.
+        TypeError: If the loaded object has an incompatible type.
     """
     matches = tuple(entry_points(group=group, name=name))
     if not matches:
