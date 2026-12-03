@@ -64,6 +64,17 @@ def test_default():
     )
 
 
+def test_default_rejects_mismatched_entry_point_name():
+    with (
+        patch(
+            "cuiman.api.reader.registry.get_extensions",
+            return_value=[("other_name", DummyReader1)],
+        ),
+        pytest.raises(ValueError, match="'other_name'.*reader_id 'DummyReader1'"),
+    ):
+        JobResultReaderRegistry.create_default()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("extension", ["png", "jpeg", "jpg"])
 @pytest.mark.parametrize("media_type", [None, "image"])

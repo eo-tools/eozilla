@@ -129,16 +129,28 @@ it. The [STAC walkthrough](guides/stac.md) shows the configuration and execution
 
 Each subclass receives a copy of its parent's `return_type_map` and, unless
 overridden, its `extra_job_result_readers` at class creation. Declaring a new
-iterable replaces the inherited extras; an empty iterable keeps only built-ins.
+iterable replaces the inherited extras. An empty iterable uses the default
+registry.
 To extend the parent's declaration, use
 `extra_job_result_readers = [*ParentConfig.extra_job_result_readers, MyReader]`.
 
-Job-result reader registries are cached per concrete class. On first use, they
-register the built-ins followed by the declared extras in iteration order. The
-last registered reader is tried first, so custom readers take priority over
-built-ins. For later changes, use `MyConfig.register_job_result_reader(...)` and
-its returned unregister callback. These runtime registrations affect only that
-class and are not inherited by subclasses.
+Job result reader registries are cached per concrete class. On first use,
+Cuiman registers the built-ins, installed entry-point readers, and configured
+`extra_job_result_readers`, in that order. The last registered reader is tried
+first, so configured readers take priority over installed readers and built-ins.
+For later changes, use `MyConfig.register_job_result_reader(...)` and its
+returned unregister callback. These runtime registrations affect only that class
+and are not inherited by subclasses.
+
+To make a reader available from an installed package, declare its class in the
+`eozilla.cuiman.job_result_readers` entry-point group in the package's
+`pyproject.toml`.
+Use the class's `reader_id` as the entry-point name.
+
+```toml
+[project.entry-points."eozilla.cuiman.job_result_readers"]
+vendor_raster = "vendor_raster.reader:VendorRasterReader"
+```
 
 Each reader receives a `JobResultReadContext` describing one selected target.
 Use `ctx.value` (or `ctx.output_value`), `ctx.location`, and

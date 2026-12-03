@@ -1,6 +1,7 @@
 """Read supplied results without rediscovering their producing job."""
 
 from copy import deepcopy
+from pathlib import Path
 from unittest.mock import Mock
 
 import httpx2
@@ -8,9 +9,10 @@ import pandas as pd
 import pystac
 import pytest
 import pytest_asyncio
+from PIL import Image
 
 from cuiman import AsyncClient, Client, ClientConfig
-from cuiman.api.reader import JobResultReader, JobResultReadError
+from cuiman.api.reader import JobResultReadContext, JobResultReader, JobResultReadError
 from cuiman.api.transport.httpx2 import Httpx2Transport
 from gavicore.models.core import JobResults, Link, QualifiedValue
 
@@ -71,6 +73,70 @@ async def client(client_type, forbid_api, contexts):
     forbid_api(instance)
     try:
         yield instance
+    finally:
+        await close(instance)
+
+
+class EntryPointReader(JobResultReader):
+    reader_id = "entry_point_reader"
+
+    async def accept_job_result(self, ctx: JobResultReadContext) -> bool:
+        return ctx.output_name in ("configured", "installed")
+
+    async def read_job_result(self, ctx: JobResultReadContext) -> str:
+        return self.reader_id
+
+
+@pytest.mark.asyncio
+async def test_installed_reader_precedence(client_type, tmp_path: Path, monkeypatch):
+    dist_info = tmp_path / "cuiman_test_reader-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Name: cuiman-test-reader\nVersion: 1.0\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[eozilla.cuiman.job_result_readers]\n"
+        f"entry_point_reader = {__name__}:EntryPointReader\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    class ConfiguredReader(EntryPointReader):
+        reader_id = "configured_reader"
+
+        async def accept_job_result(self, ctx: JobResultReadContext) -> bool:
+            return ctx.output_name == "configured"
+
+    class Config(ClientConfig):
+        extra_job_result_readers = (ConfiguredReader,)
+
+    image_path = tmp_path / "result.png"
+    Image.new("RGB", (2, 2)).save(image_path)
+    image_link = Link(href=image_path.as_uri(), type="image/png")
+    results = JobResults(
+        root={"configured": image_link, "installed": image_link, "builtin": image_link}
+    )
+
+    instance = client_type(config_type=Config, api_url="https://example.test")
+    try:
+        assert await read(instance, results, output_name="configured") == (
+            ConfiguredReader.reader_id
+        )
+        assert await read(instance, results, output_name="installed") == (
+            EntryPointReader.reader_id
+        )
+        assert (
+            await read(
+                instance,
+                results,
+                output_name="configured",
+                reader_id=EntryPointReader.reader_id,
+            )
+            == EntryPointReader.reader_id
+        )
+        with await read(instance, results, output_name="builtin") as image:
+            assert isinstance(image, Image.Image)
+            assert image.size == (2, 2)
     finally:
         await close(instance)
 

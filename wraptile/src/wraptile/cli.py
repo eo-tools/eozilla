@@ -59,9 +59,8 @@ CLI_SERVICE_ARG = typer.Argument(
     callback=parse_cli_service_options,
     envvar=ENV_VAR_SERVICE,
     help=(
-        "Service instance optionally followed by `--` to pass "
-        "service-specific arguments and options. SERVICE should "
-        "have the form `path.to.module:service`."
+        "Registered service name or `path.to.module:service` reference, "
+        "optionally followed by `--` to pass service-specific arguments and options."
     ),
     metavar="SERVICE [-- SERVICE-OPTIONS]",
 )

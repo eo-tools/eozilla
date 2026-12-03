@@ -22,7 +22,6 @@ from gavicore.models.core import (
     ProcessSummary,
 )
 from gavicore.service.errors import ErrorTypeId
-from gavicore.util.dynimp import import_value
 from procodile import Job, Process, ProcessRegistry
 from wraptile.exceptions import ServiceException
 from wraptile.services.base import ServiceBase
@@ -113,7 +112,7 @@ class LocalService(ServiceBase):
                     500,
                     detail=(
                         "Local process execution requires the service to be "
-                        "loaded from an import reference."
+                        "loaded from a registered name or an import reference."
                     ),
                 )
         self.jobs[job_id] = job
@@ -281,12 +280,7 @@ def _run_imported_job(
     process_request: ProcessRequest,
     job_id: str,
 ) -> tuple[JobInfo, JobResults | None]:
-    service = import_value(
-        service_ref,
-        type=LocalService,
-        name="service",
-        example="path.to.module:service",
-    )
+    service = LocalService.resolve_reference(service_ref)
     process = service.process_registry.get(process_id)
     if process is None:
         raise RuntimeError(f"Process {process_id!r} does not exist")

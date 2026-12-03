@@ -23,8 +23,8 @@ def main(
         str | None,
         typer.Argument(
             ...,
-            help=f"Process registry specification. For example"
-            f" {PROCESS_REGISTRY_SPEC_EX!r}.",
+            help="Installed process registry name or a direct reference such as "
+            f"{PROCESS_REGISTRY_SPEC_EX!r}.",
         ),
     ] = None,
     dags_folder: Annotated[
@@ -149,11 +149,8 @@ def main(
 
     WARNING: This tool is under development and subject to change anytime.
 
-    Currently, it expects a _process registry_ as input, which must be
-    provided in form a Python module path plus an attribute path separated
-    by a colon: "my.module.path:my.registry_obj". The type of the registry
-    must be `procodile.ProcessRegistry`. In the future the tool will be
-    able to handle other input types.
+    Provide a `procodile.ProcessRegistry` by its installed entry-point name
+    or a direct reference such as `my.module.path:my.registry_obj`.
 
     It is also currently limited to generating DAGs for Airflow 3+.
     The plan is to extend it to also output Docker images with or
@@ -171,7 +168,6 @@ def main(
         Toleration,
     )
     from appligator.config import AppligatorConfig, load_config
-    from gavicore.util.dynimp import import_value
     from procodile import ProcessRegistry
 
     if version:
@@ -284,12 +280,7 @@ def main(
         parsed_tolerations if tolerations is not None else (cfg.tolerations or None)
     )
 
-    process_registry: ProcessRegistry = import_value(
-        process_registry_spec,
-        type=ProcessRegistry,
-        name="process_registry",
-        example=PROCESS_REGISTRY_SPEC_EX,
-    )
+    process_registry = ProcessRegistry.resolve_reference(process_registry_spec)
 
     dags_folder.mkdir(exist_ok=True)
 

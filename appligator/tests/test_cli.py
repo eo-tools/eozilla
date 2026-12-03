@@ -2,6 +2,7 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+import json
 import tempfile
 from pathlib import Path
 from unittest import TestCase
@@ -11,8 +12,52 @@ from typer.testing import CliRunner
 
 from appligator import __version__
 from appligator.cli import cli
+from procodile import ProcessRegistry
+from procodile.cli import new_cli
 
 runner = CliRunner()
+
+
+def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatch):
+    module = "test_procodile_registry_plugin"
+    name = "test_plugin_processes"
+    (tmp_path / f"{module}.py").write_text(
+        "from procodile import ProcessRegistry\n"
+        "\n"
+        "registry = ProcessRegistry()\n"
+        "\n"
+        "@registry.process(id='plugin_process')\n"
+        "def plugin_process(value: int) -> int:\n"
+        "    return value * 2\n",
+        encoding="utf-8",
+    )
+    dist_info = tmp_path / f"{module}-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Name: test-procodile-registry-plugin\nVersion: 1.0\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[eozilla.procodile.process_registries]\n"
+        f"{name} = {module}:registry\n"
+        "unloadable = builtins:missing_registry\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    registry = ProcessRegistry.resolve_reference(name)
+    assert registry is ProcessRegistry.resolve_reference(f"{module}:registry")
+
+    process_cli = new_cli(registry=name, name="plugin-cli", version="1.0")
+    result = runner.invoke(process_cli, ["list-processes"])
+    assert result.exit_code == 0, result.exception
+    assert set(json.loads(result.output)) == {"plugin_process"}
+
+    dags_folder = tmp_path / "dags"
+    result = runner.invoke(
+        cli, [name, "--dags-folder", str(dags_folder), "--skip-build"]
+    )
+    assert result.exit_code == 0, result.exception
+    assert (dags_folder / "plugin_process.py").is_file()
 
 
 class CliTest(TestCase):
