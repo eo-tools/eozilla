@@ -57,10 +57,13 @@ to `appligator` and choose a destination DAGs folder.
 [Publishing a process registry](../procodile/usage.md#publishing-a-process-registry)
 
 ```commandline
-appligator my_app.processes:registry \
+appligator generate airflow my_app.processes:registry \
     --dags-folder /path/to/airflow/dags \
     --image-name myrepo/myimage:latest
 ```
+
+The existing `appligator my_app.processes:registry` form also selects Airflow.
+Run `appligator generate airflow --help` for the supported options.
 
 For each process in the registry, Appligator writes a standalone Python DAG
 file to `--dags-folder`. The file name defaults to `<process_id>.py`; use
@@ -73,7 +76,7 @@ By default, `--skip-build` is active and no image is built. To build the image
 as part of the same run, add `--no-skip-build`:
 
 ```commandline
-appligator my_app.processes:registry \
+appligator generate airflow my_app.processes:registry \
     --dags-folder /path/to/airflow/dags \
     --image-name myrepo/myimage:latest \
     --no-skip-build
@@ -84,7 +87,62 @@ For production, build a pixi-based image separately using
 This produces a lean, reproducible two-stage image and lets you control when
 and how the build happens (e.g. in a CI pipeline).
 
----
+## Registering a generator
+
+Subclass `appligator.Generator` and export an instance. The first parameter of
+`generate` after `self` receives the resolved `ProcessRegistry`. Declare any
+additional CLI arguments and options with Typer and accept them as keywords.
+
+```python
+from typing import Annotated
+
+import typer
+
+from appligator import Generator
+from procodile import ProcessRegistry
+
+
+class ListProcesses(Generator[...]):
+    """List processes in the registry."""
+
+    def generate(
+        self,
+        registry: ProcessRegistry,
+        /,
+        *,
+        prefix: Annotated[str, typer.Option()] = "",
+    ) -> None:
+        for process_id in registry:
+            if process_id.startswith(prefix):
+                typer.echo(process_id)
+
+
+generator = ListProcesses()
+```
+
+Register the instance in the generator package's `pyproject.toml`.
+
+```toml
+[project.entry-points."eozilla.appligator.generators"]
+list-processes = "my_package.cli:generator"
+```
+
+To migrate a function-based entry point, move the function into a
+`Generator.generate` method, accept a resolved registry as its first argument
+after `self`, and point the entry point to an instance of the class.
+
+After installing the package, `appligator generate --help` lists
+`list-processes` with the first line of its class docstring. Run
+`appligator generate list-processes --help` to see its full description,
+arguments, and options.
+[Typer command options](https://typer.tiangolo.com/tutorial/commands/options/)
+
+Appligator calls `resolve_registry(reference)` with the first CLI argument.
+The default implementation accepts installed registry names and direct
+`module.path:attribute` references. Override the method to accept custom
+references and return a `ProcessRegistry`. You can delegate standard references
+to `super().resolve_registry(reference)`. Raise `ValueError` or `TypeError` to
+report a lookup failure on the CLI.
 
 ## Kubernetes configuration
 

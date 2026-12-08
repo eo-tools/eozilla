@@ -2,24 +2,35 @@
 
 Generate various application formats from your processes.
 
-WARNING: This tool is under development and subject to change anytime.
+Run `appligator generate --help` to list installed generators and their
+summaries. Run `appligator generate <name> --help` to see the selected
+generator's description and options.
+Pass the process registry reference as the first positional argument. The
+[generator's resolver](usage.md#registering-a-generator) determines which
+references it accepts.
 
-Provide a `procodile.ProcessRegistry` by its installed entry-point name
-or a direct reference such as `my.module.path:my.registry_obj`.
+## Airflow generator
 
-It is also currently limited to generating DAGs for Airflow 3+.
-The plan is to extend it to also output Docker images with or
-without metadata such as the OGC CWL standard (= EOAP).
+Generate Airflow 3+ DAGs from the given process registry.
+
+WARNING: This generator is under development and subject to change anytime.
+
+Writes one DAG file per registry process to `--dags-folder`.
+With `--no-skip-build`, it also builds the Docker image the DAGs run in.
 
 **Usage**:
 
 ```console
+$ appligator generate airflow [OPTIONS] [PROCESS_REGISTRY_SPEC]
 $ appligator [OPTIONS] [PROCESS_REGISTRY_SPEC]
 ```
 
+Both forms use the Airflow generator and accept the same generation options.
+Use the second form with `--` before a registry named `generate`.
+
 **Arguments**:
 
-* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as 'wraptile.services.local.testing:service.process_registry'.
+* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as `my_package.processes:registry`.
 
 **Options**:
 
