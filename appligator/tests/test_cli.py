@@ -26,17 +26,53 @@ runner = CliRunner()
 @pytest.fixture
 def installed_generator(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (tmp_path / "test_appligator_generator.py").write_text(
-        "import typer\n"
-        "from typing import Annotated\n"
-        "\n"
-        "def generate(count: Annotated[int, typer.Option(min=1)] = 1):\n"
-        "    typer.echo(f'Generated {count}')\n",
+        """\
+from __future__ import annotations
+
+from typing import Annotated
+
+import typer
+
+from appligator import Generator
+from procodile import ProcessRegistry
+
+registry = ProcessRegistry()
+
+
+class ExampleGenerator(Generator[...]):
+    def generate(
+        self,
+        processes: ProcessRegistry,
+        /,
+        label: str,
+        *,
+        count: Annotated[int, typer.Option(min=1)] = 1,
+    ) -> None:
+        assert processes is registry
+        typer.echo(f'Generated {count} {label}')
+
+
+class CustomGenerator(Generator[[]]):
+    def resolve_registry(self, reference: str) -> ProcessRegistry:
+        if reference == "custom-reference":
+            return registry
+        raise ValueError(f"Unknown custom registry: {reference}")
+
+    def generate(self, processes: ProcessRegistry, /) -> None:
+        assert processes is registry
+        typer.echo("Used the custom registry")
+
+
+example = ExampleGenerator()
+custom = CustomGenerator()
+""",
         encoding="utf-8",
     )
     for package, registrations in (
         (
             "test_appligator_generator",
-            "example = test_appligator_generator:generate\n"
+            "example = test_appligator_generator:example\n"
+            "custom = test_appligator_generator:custom\n"
             "broken = missing_generator:generate\n"
             "invalid = builtins:__name__\n"
             "duplicate = missing_generator:generate\n",
@@ -72,10 +108,24 @@ def test_generator_listing_and_typed_options():
     assert "--count" in help_text
     assert "--dags-folder" not in help_text
 
-    result = runner.invoke(cli, ["generate", "example", "--count", "2"])
+    args = ["generate", "example", "test_appligator_generator:registry", "files"]
+    result = runner.invoke(cli, [*args, "--count", "2"])
     assert result.exit_code == 0, result.exception
-    assert result.output == "Generated 2\n"
-    assert runner.invoke(cli, ["generate", "example", "--count", "0"]).exit_code == 2
+    assert result.output == "Generated 2 files\n"
+    assert runner.invoke(cli, [*args, "--count", "0"]).exit_code == 2
+
+
+@pytest.mark.usefixtures("installed_generator")
+def test_generator_overrides_registry_resolution():
+    with patch.object(ProcessRegistry, "resolve_reference", side_effect=AssertionError):
+        result = runner.invoke(cli, ["generate", "custom", "custom-reference"])
+        assert result.exit_code == 0, result.exception
+        assert result.output == "Used the custom registry\n"
+
+        invalid = runner.invoke(cli, ["generate", "custom", "unknown"])
+    assert invalid.exit_code == 2
+    assert "Unknown custom registry: unknown" in invalid.output
+    assert "Used the custom registry" not in invalid.output
 
 
 @pytest.mark.usefixtures("installed_generator")
@@ -129,6 +179,14 @@ def test_legacy_registry_named_generate(tmp_path: Path):
         result = runner.invoke(cli, ["--dags-folder", str(tmp_path), "--", "generate"])
     assert result.exit_code == 0, result.exception
     resolve.assert_called_once_with("generate")
+
+
+@pytest.mark.parametrize("reference", [[], ["unknown-registry"]])
+def test_airflow_version_without_resolving_registry(reference):
+    with patch.object(ProcessRegistry, "resolve_reference", side_effect=AssertionError):
+        result = runner.invoke(cli, ["generate", "airflow", *reference, "--version"])
+    assert result.exit_code == 0, result.exception
+    assert result.output == __version__ + "\n"
 
 
 def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatch):

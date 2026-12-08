@@ -62,7 +62,7 @@ Issues = "https://github.com/eo-tools/eozilla/issues"
 appligator = "appligator.cli:cli"
 
 [project.entry-points."eozilla.appligator.generators"]
-airflow = "appligator.airflow.cli:main"
+airflow = "appligator.airflow.generator:generator"
 
 [build-system]
 requires = ["hatch"]

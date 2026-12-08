@@ -89,18 +89,57 @@ and how the build happens (e.g. in a CI pipeline).
 
 ## Registering a generator
 
-Export a Python function whose parameters declare its CLI arguments and options
-using Typer. Register the function in the generator package's `pyproject.toml`.
+Subclass `appligator.Generator` and export an instance. The first parameter of
+`generate` after `self` receives the resolved `ProcessRegistry`. Declare any
+additional CLI arguments and options with Typer and accept them as keywords.
+
+```python
+from typing import Annotated
+
+import typer
+
+from appligator import Generator
+from procodile import ProcessRegistry
+
+
+class ListProcesses(Generator[...]):
+    def generate(
+        self,
+        registry: ProcessRegistry,
+        /,
+        *,
+        prefix: Annotated[str, typer.Option()] = "",
+    ) -> None:
+        for process_id in registry:
+            if process_id.startswith(prefix):
+                typer.echo(process_id)
+
+
+generator = ListProcesses()
+```
+
+Register the instance in the generator package's `pyproject.toml`.
 
 ```toml
 [project.entry-points."eozilla.appligator.generators"]
-example = "my_package.cli:generate"
+list-processes = "my_package.cli:generator"
 ```
 
-After installing the package, `appligator generate --help` lists `example`.
-`appligator generate example --help` loads the function and describes its
-parameters. The function can call the package's Python generation logic.
+To migrate a function-based entry point, move the function into a
+`Generator.generate` method, accept a resolved registry as its first argument
+after `self`, and point the entry point to an instance of the class.
+
+After installing the package, `appligator generate --help` lists
+`list-processes`. Run `appligator generate list-processes --help` to see its
+arguments and options.
 [Typer command options](https://typer.tiangolo.com/tutorial/commands/options/)
+
+Appligator calls `resolve_registry(reference)` with the first CLI argument.
+The default implementation accepts installed registry names and direct
+`module.path:attribute` references. Override the method to accept custom
+references and return a `ProcessRegistry`. You can delegate standard references
+to `super().resolve_registry(reference)`. Raise `ValueError` or `TypeError` to
+report a lookup failure on the CLI.
 
 ## Kubernetes configuration
 

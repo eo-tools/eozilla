@@ -4,6 +4,9 @@ Generate various application formats from your processes.
 
 Run `appligator generate --help` to list installed generators. Run
 `appligator generate <name> --help` to see the selected generator's options.
+Pass the process registry reference as the first positional argument. The
+[generator's resolver](usage.md#registering-a-generator) determines which
+references it accepts.
 
 ## Airflow generator
 
@@ -28,7 +31,7 @@ Use the second form with `--` before a registry named `generate`.
 
 **Arguments**:
 
-* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as 'wraptile.services.local.testing:service.process_registry'.
+* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as `my_package.processes:registry`.
 
 **Options**:
 
