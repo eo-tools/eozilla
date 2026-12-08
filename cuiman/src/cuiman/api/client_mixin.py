@@ -6,23 +6,32 @@ import asyncio
 import threading
 import time
 import warnings
-from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload, Literal, Optional
+from abc import abstractmethod
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Iterable,
+    Literal,
+    Optional,
+    Sequence,
+    TypeVar,
+    overload,
+)
 
 import httpx2
 from authlib.integrations.base_client.errors import InvalidTokenError
 from authlib.integrations.httpx_client import OAuth2Client
 
-from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     ApiError,
     JobInfo,
     JobResults,
     JobStatus,
     ProcessDescription,
-    QualifiedValue,
     ProcessSummary,
+    QualifiedValue,
 )
+from gavicore.models.dru import OgcApplicationPackage
 from gavicore.util.request import ExecutionRequest
 from gavicore.util.runsync import run_sync
 
@@ -37,7 +46,7 @@ from .defaults import (
 from .exceptions import ClientError, ClientWarning
 from .reader import JobResultStatusError
 from .reader.impl._stac.asset import OMITTED, _asset_context, _Omitted
-from .transport import Transport
+from .transport import Transport, TransportArgs
 
 _T = TypeVar("_T")
 

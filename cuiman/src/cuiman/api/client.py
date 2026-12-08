@@ -5,7 +5,6 @@
 
 from typing import Any, Optional
 
-from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     ApiError,
     Capabilities,
@@ -398,8 +397,3 @@ class Client(ClientAppMixin, ClientMixin):
                 extra_kwargs=kwargs,
             )
         )
-
-    def close(self):
-        """Close this client."""
-        if self._transport is not None:
-            self._transport.close()

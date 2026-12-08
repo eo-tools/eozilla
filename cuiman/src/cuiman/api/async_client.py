@@ -5,7 +5,6 @@
 
 from typing import Any, Optional
 
-from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     ApiError,
     Capabilities,
@@ -398,8 +397,3 @@ class AsyncClient(ClientAppMixin, AsyncClientMixin):
                 extra_kwargs=kwargs,
             )
         )
-
-    async def close(self):
-        """Close this client."""
-        if self._transport is not None:
-            await self._transport.async_close()

@@ -34,7 +34,7 @@ from .defaults import (
 from .exceptions import ClientError, ClientWarning
 from .reader import JobResultStatusError
 from .reader.impl._stac.asset import OMITTED, _asset_context, _Omitted
-from .transport import AsyncTransport
+from .transport import AsyncTransport, TransportArgs
 
 _T = TypeVar("_T")
 
@@ -543,7 +543,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
             - `415`: Unsupported media type for supplied process.
             - `500`: A server error occurred.
         """
-        transport = await self._get_transport()
+        transport = self._get_transport()
         kwargs["content"] = content
 
         try:
@@ -609,7 +609,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
             - `415`: Unsupported media type for supplied process.
             - `500`: A server error occurred.
         """
-        transport = await self._get_transport()
+        transport = self._get_transport()
         kwargs["content"] = content
 
         try:
@@ -659,7 +659,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
               i.e. DRU is not implemented
             - `500`: A server error occurred.
         """
-        transport = await self._get_transport()
+        transport = self._get_transport()
         return await transport.async_call(
             TransportArgs(
                 path="/processes/{processId}",
@@ -699,7 +699,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
               i.e. DRU is not implemented
             - `500`: A server error occurred.
         """
-        transport = await self._get_transport()
+        transport = self._get_transport()
         return await transport.async_call(
             TransportArgs(
                 path="/processes/{processId}/package",

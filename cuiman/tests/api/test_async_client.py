@@ -14,8 +14,6 @@ import pytest
 
 from cuiman import ClientConfig
 from cuiman.api.async_client import AsyncClient
-from cuiman.api.auth import OAuth2AuthConfig, TokenResult
-from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import (
     ApiError,
     Capabilities,
@@ -28,6 +26,7 @@ from gavicore.models.core import (
     ProcessRequest,
     ProcessSummary,
 )
+from gavicore.models.dru import OgcApplicationPackage
 from gavicore.util.request import ExecutionRequest
 
 from ..helpers import MockTransport
@@ -270,7 +269,12 @@ class AsyncClientTest(IsolatedAsyncioTestCase):
                     "method": "delete",
                     "path_params": {"processId": "process-1"},
                     "return_types": {"204": None},
-                    "error_types": {"403": ApiError, "404": ApiError, "405": ApiError, "501": ApiError},
+                    "error_types": {
+                        "403": ApiError,
+                        "404": ApiError,
+                        "405": ApiError,
+                        "501": ApiError,
+                    },
                 },
             ),
             (
@@ -281,7 +285,12 @@ class AsyncClientTest(IsolatedAsyncioTestCase):
                     "method": "get",
                     "path_params": {"processId": "process-1"},
                     "return_types": {"200": OgcApplicationPackage},
-                    "error_types": {"403": ApiError, "404": ApiError, "405": ApiError, "501": ApiError},
+                    "error_types": {
+                        "403": ApiError,
+                        "404": ApiError,
+                        "405": ApiError,
+                        "501": ApiError,
+                    },
                 },
             ),
         ]
