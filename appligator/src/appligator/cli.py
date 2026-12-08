@@ -5,7 +5,7 @@
 from collections.abc import Callable
 from functools import cached_property, update_wrapper
 from importlib.metadata import entry_points
-from inspect import signature
+from inspect import cleandoc, signature
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
 import typer
@@ -26,6 +26,16 @@ _ROOT_ARGUMENTS = {
     "--install-completion",
     "--show-completion",
 }
+
+
+def _load_generator(name: str) -> Generator[...]:
+    # The loader checks the exported instance against this abstract class.
+    return load_extension(
+        _GENERATOR_GROUP,
+        name,
+        type=Generator,  # type: ignore[type-abstract]
+        kind="generator",
+    )
 
 
 def _generator_callback(generator: Generator[...]) -> Callable[..., None]:
@@ -77,23 +87,25 @@ class _GeneratorGroup(TyperGroup):
         return self._installed_names
 
     def get_command(self, ctx: "Context", cmd_name: str) -> TyperCommand | None:
-        # Group help and name completion use metadata-only commands.
-        if cmd_name in self._installed_names:
+        if cmd_name not in self._installed_names:
+            return None
+        if ctx.resilient_parsing:
             return TyperCommand(name=cmd_name)
-        return None
+
+        try:
+            generator = _load_generator(cmd_name)
+        except (ValueError, TypeError):
+            return TyperCommand(name=cmd_name)
+
+        summary = cleandoc(type(generator).__doc__ or "").partition("\n")[0]
+        return TyperCommand(name=cmd_name, short_help=summary)
 
     def resolve_command(
         self, ctx: "Context", args: list[str]
     ) -> tuple[str | None, TyperCommand | None, list[str]]:
         name, *command_args = args
         try:
-            # The loader checks the exported instance against this abstract class.
-            generator = load_extension(
-                _GENERATOR_GROUP,
-                name,
-                type=Generator,  # type: ignore[type-abstract]
-                kind="generator",
-            )
+            generator = _load_generator(name)
         except (ValueError, TypeError) as error:
             if ctx.resilient_parsing:
                 return None, None, command_args
@@ -102,7 +114,9 @@ class _GeneratorGroup(TyperGroup):
             ) from error
 
         app = typer.Typer(add_completion=False)
-        app.command(name=name)(_generator_callback(generator))
+        app.command(name=name, help=type(generator).__doc__)(
+            _generator_callback(generator)
+        )
         return name, cast(TyperCommand, get_command(app)), command_args
 
 

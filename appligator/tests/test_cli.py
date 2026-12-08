@@ -40,6 +40,11 @@ registry = ProcessRegistry()
 
 
 class ExampleGenerator(Generator[...]):
+    '''
+    Generate example output from a registry.
+    Print one line containing the count and label.
+    '''
+
     def generate(
         self,
         processes: ProcessRegistry,
@@ -48,6 +53,7 @@ class ExampleGenerator(Generator[...]):
         *,
         count: Annotated[int, typer.Option(min=1)] = 1,
     ) -> None:
+        '''Print the requested count and label.'''
         assert processes is registry
         typer.echo(f'Generated {count} {label}')
 
@@ -95,16 +101,27 @@ def test_generator_listing_and_typed_options():
     with patch("appligator.cli.load_extension", side_effect=AssertionError):
         assert runner.invoke(cli, ["--help"]).exit_code == 0
         assert runner.invoke(cli, ["--version"]).exit_code == 0
-        listing = runner.invoke(cli, ["generate", "--help"])
+
+    listing = runner.invoke(cli, ["generate", "--help"])
     assert listing.exit_code == 0, listing.exception
     listing_text = Text.from_ansi(listing.output).plain
-    assert "example" in listing_text
-    assert "broken" in listing_text
+    assert any(
+        "example" in line and "Generate example output from a registry." in line
+        for line in listing_text.splitlines()
+    )
+    assert "Print one line" not in listing_text
+    for name in ("broken", "custom", "duplicate", "invalid"):
+        assert name in listing_text
     assert "--dags-folder" not in listing_text
 
     help_result = runner.invoke(cli, ["generate", "example", "--help"])
     assert help_result.exit_code == 0, help_result.exception
     help_text = Text.from_ansi(help_result.output).plain
+    assert "Generate example output from a registry." in help_text
+    assert "Print one line containing the count and label." in " ".join(
+        help_text.split()
+    )
+    assert "Print the requested count and label." not in help_text
     assert "--count" in help_text
     assert "--dags-folder" not in help_text
 
@@ -113,6 +130,15 @@ def test_generator_listing_and_typed_options():
     assert result.exit_code == 0, result.exception
     assert result.output == "Generated 2 files\n"
     assert runner.invoke(cli, [*args, "--count", "0"]).exit_code == 2
+
+
+def test_airflow_help_uses_generator_description():
+    result = runner.invoke(cli, ["generate", "airflow", "--help"])
+    assert result.exit_code == 0, result.exception
+    help_text = Text.from_ansi(result.output).plain
+    assert "Generate Airflow 3+ DAGs from the given process registry." in help_text
+    assert "Generate various application formats from your processes." not in help_text
+    assert "--dags-folder" in help_text
 
 
 @pytest.mark.usefixtures("installed_generator")
@@ -154,6 +180,22 @@ def test_generator_command_lookup_returns_none_for_unknown_name():
         assert isinstance(generate, TyperGroup)
         with Context(generate, parent=root_context) as generate_context:
             assert generate.get_command(generate_context, "not-registered") is None
+
+
+@pytest.mark.usefixtures("installed_generator")
+def test_generator_name_completion_uses_metadata():
+    with patch("appligator.cli.load_extension", side_effect=AssertionError):
+        result = runner.invoke(
+            cli,
+            prog_name="appligator",
+            env={
+                "_APPLIGATOR_COMPLETE": "complete_bash",
+                "COMP_WORDS": "appligator generate ex",
+                "COMP_CWORD": "2",
+            },
+        )
+    assert result.exit_code == 0, result.exception
+    assert result.output.splitlines() == ["example"]
 
 
 @pytest.mark.usefixtures("installed_generator")

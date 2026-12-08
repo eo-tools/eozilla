@@ -103,6 +103,8 @@ from procodile import ProcessRegistry
 
 
 class ListProcesses(Generator[...]):
+    """List processes in the registry."""
+
     def generate(
         self,
         registry: ProcessRegistry,
@@ -130,8 +132,9 @@ To migrate a function-based entry point, move the function into a
 after `self`, and point the entry point to an instance of the class.
 
 After installing the package, `appligator generate --help` lists
-`list-processes`. Run `appligator generate list-processes --help` to see its
-arguments and options.
+`list-processes` with the first line of its class docstring. Run
+`appligator generate list-processes --help` to see its full description,
+arguments, and options.
 [Typer command options](https://typer.tiangolo.com/tutorial/commands/options/)
 
 Appligator calls `resolve_registry(reference)` with the first CLI argument.

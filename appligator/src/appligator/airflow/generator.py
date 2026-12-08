@@ -162,18 +162,7 @@ class AirflowGenerator(Generator[...]):
             ),
         ] = None,
     ) -> None:
-        """
-        Generate various application formats from your processes.
-
-        WARNING: This tool is under development and subject to change anytime.
-
-        Provide a `procodile.ProcessRegistry` by its installed entry-point name
-        or a direct reference such as `my.module.path:my.registry_obj`.
-
-        It is also currently limited to generating DAGs for Airflow 3+.
-        The plan is to extend it to also output Docker images with or
-        without metadata such as the OGC CWL standard (= EOAP).
-        """
+        """Write DAG files from the resolved registry and optionally build the image."""
         _show_version(version)
 
         import datetime
