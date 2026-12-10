@@ -3,6 +3,7 @@
 #  https://opensource.org/license/apache-2-0.
 
 from typing import Any, Callable
+from types import NoneType
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, MagicMock
 
@@ -179,6 +180,120 @@ class Httpx2SyncTransportTest(TestCase):
 
         transport.close()
         self.assertIsNone(transport.sync_httpx2)
+
+    def test_documented_return_type_with_body(self):
+        # NOTE: essentially test_call_success_201
+        transport = make_mocked_transport(
+            201,
+            {"conformsTo": ["Hello", "World"]},
+        )
+        args = TransportArgs(
+            path="/conformance",
+            method="get",
+            return_types={"201": ConformanceDeclaration},
+        )
+        result = transport.call(args)
+        transport.sync_httpx2.request.assert_called_once_with(
+            "GET",
+            "https://api.example.com/conformance",
+            params={},
+            json=None,
+            headers={"Authorization": "Bearer: wt8799aafe"},
+        )
+        self.assertIsInstance(result, ConformanceDeclaration)
+
+    def test_documented_return_type_without_body(self):
+        transport = make_mocked_transport(
+            202,
+            None,
+        )
+        args = TransportArgs(
+            path="/conformance",
+            method="get",
+            return_types={"201": None},
+        )
+        result = transport.call(args)
+        transport.sync_httpx2.request.assert_called_once_with(
+            "GET",
+            "https://api.example.com/conformance",
+            params={},
+            json=None,
+            headers={"Authorization": "Bearer: wt8799aafe"},
+        )
+        self.assertIsInstance(result, NoneType)
+
+    def test_documented_error_type_with_body(self):
+        def panic():
+            raise httpx2.HTTPError("I'm a teapot.")
+
+        transport = make_mocked_transport(
+            418,
+            {"type": "error", "detail": "Can't brew coffee."},
+            raise_for_status_side_effect=panic,
+        )
+        args = TransportArgs(
+            path="/conformance",
+            method="get",
+            error_types={"418": ApiError},
+        )
+        with pytest.raises(ClientError, match="I'm a teapot.") as e:
+            transport.call(args)
+        ce: ClientError = e.value
+        self.assertEqual("I'm a teapot. (status 418)", str(ce))
+        self.assertEqual(
+            ApiError(type="error", detail="Can't brew coffee."), ce.api_error
+        )
+
+    def test_documented_error_type_without_body(self):
+        def panic():
+            raise httpx2.HTTPError("Not Implemented.")
+
+        transport = make_mocked_transport(501, raise_for_status_side_effect=panic)
+        args = TransportArgs(
+            path="/conformance", method="get", error_types={"501": None}
+        )
+        with pytest.raises(ClientError) as e:
+            transport.call(args)
+        ce: ClientError = e.value
+        self.assertEqual("Not Implemented. (status 501)", str(ce))
+
+    def test_undocumented_return_type_assumes_body(self):
+        # NOTE: essentially test_call_success_no_return_type
+        transport = make_mocked_transport(
+            201,
+            {"conformsTo": ["Hello", "World"]},
+        )
+        args = TransportArgs(path="/conformance", method="get")
+        result = transport.call(args)
+        transport.sync_httpx2.request.assert_called_once_with(
+            "GET",
+            "https://api.example.com/conformance",
+            params={},
+            json=None,
+            headers={"Authorization": "Bearer: wt8799aafe"},
+        )
+        self.assertEqual({"conformsTo": ["Hello", "World"]}, result)
+
+    def test_undocumented_error_type_assumes_body(self):
+        def panic():
+            raise httpx2.HTTPError("I'm a teapot.")
+
+        transport = make_mocked_transport(
+            418,
+            {"type": "error", "detail": "Can't brew coffee."},
+            raise_for_status_side_effect=panic,
+        )
+        args = TransportArgs(
+            path="/conformance",
+            method="get",
+        )
+        with pytest.raises(ClientError, match="I'm a teapot.") as e:
+            transport.call(args)
+        ce: ClientError = e.value
+        self.assertEqual("I'm a teapot. (status 418)", str(ce))
+        self.assertEqual(
+            ApiError(type="error", detail="Can't brew coffee."), ce.api_error
+        )
 
 
 class Httpx2AsyncTransportTest(IsolatedAsyncioTestCase):
