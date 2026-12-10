@@ -28,6 +28,7 @@ code_header = """
 
 from typing import Any, Optional
 
+from gavicore.models.dru import OgcApplicationPackage
 from gavicore.models.core import {{ model_imports }}
 
 from .async_client_mixin import AsyncClientMixin
