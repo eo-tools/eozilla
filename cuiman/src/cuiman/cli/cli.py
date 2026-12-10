@@ -6,7 +6,7 @@ import sys
 import warnings
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Final, Iterator, Optional, TextIO, Literal, Optional
+from typing import TYPE_CHECKING, Annotated, Final, Iterator, TextIO, Literal, Optional
 
 import typer.core
 
