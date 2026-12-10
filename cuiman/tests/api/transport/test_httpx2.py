@@ -181,27 +181,6 @@ class Httpx2SyncTransportTest(TestCase):
         transport.close()
         self.assertIsNone(transport.sync_httpx2)
 
-    def test_documented_return_type_with_body(self):
-        # NOTE: essentially test_call_success_201
-        transport = make_mocked_transport(
-            201,
-            {"conformsTo": ["Hello", "World"]},
-        )
-        args = TransportArgs(
-            path="/conformance",
-            method="get",
-            return_types={"201": ConformanceDeclaration},
-        )
-        result = transport.call(args)
-        transport.sync_httpx2.request.assert_called_once_with(
-            "GET",
-            "https://api.example.com/conformance",
-            params={},
-            json=None,
-            headers={"Authorization": "Bearer: wt8799aafe"},
-        )
-        self.assertIsInstance(result, ConformanceDeclaration)
-
     def test_documented_return_type_without_body(self):
         transport = make_mocked_transport(
             202,
@@ -256,23 +235,6 @@ class Httpx2SyncTransportTest(TestCase):
             transport.call(args)
         ce: ClientError = e.value
         self.assertEqual("Not Implemented. (status 501)", str(ce))
-
-    def test_undocumented_return_type_assumes_body(self):
-        # NOTE: essentially test_call_success_no_return_type
-        transport = make_mocked_transport(
-            201,
-            {"conformsTo": ["Hello", "World"]},
-        )
-        args = TransportArgs(path="/conformance", method="get")
-        result = transport.call(args)
-        transport.sync_httpx2.request.assert_called_once_with(
-            "GET",
-            "https://api.example.com/conformance",
-            params={},
-            json=None,
-            headers={"Authorization": "Bearer: wt8799aafe"},
-        )
-        self.assertEqual({"conformsTo": ["Hello", "World"]}, result)
 
     def test_undocumented_error_type_assumes_body(self):
         def panic():
