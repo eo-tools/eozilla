@@ -510,7 +510,7 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
         kwargs["content"] = content
 
         try:
-            transport.headers["Content-Type"] = encoding  # type: ignore[attr-defined]
+            transport.headers = {"Content-Type": encoding}
             return transport.call(
                 TransportArgs(
                     path="/processes",
@@ -528,7 +528,7 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
                 )
             )
         finally:
-            del transport.headers["Content-Type"]  # type: ignore[attr-defined]
+            del transport.headers["Content-Type"]
 
     def replace_process(
         self,
@@ -576,7 +576,7 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
         kwargs["content"] = content
 
         try:
-            transport.headers["Content-Type"] = encoding  # type: ignore[attr-defined]
+            transport.headers = {"Content-Type": encoding}
             return transport.call(
                 TransportArgs(
                     path="/processes/{processId}",
@@ -599,7 +599,7 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
                 )
             )
         finally:
-            del transport.headers["Content-Type"]  # type: ignore[attr-defined]
+            del transport.headers["Content-Type"]
 
     def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
         """Remove an exisitng and mutable process by providing
@@ -664,7 +664,7 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
         """
         transport = self._get_transport()
         try:
-            transport.headers["Accept"] = "application/ogcapppkg+json"  # type: ignore[attr-defined]
+            transport.headers = {"Accept": "application/ogcapppkg+json"}
             return transport.call(
                 TransportArgs(
                     path="/processes/{processId}/package",
@@ -681,4 +681,4 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
                 )
             )
         finally:
-            del transport.headers["Accept"]  # type: ignore[attr-defined]
+            del transport.headers["Accept"]

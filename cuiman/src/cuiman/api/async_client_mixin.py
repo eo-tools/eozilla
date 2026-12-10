@@ -5,8 +5,17 @@
 import asyncio
 import threading
 import warnings
-from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Iterable, Sequence, TypeVar, overload, Literal, Optional
+from abc import abstractmethod
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Iterable,
+    Sequence,
+    TypeVar,
+    overload,
+    Literal,
+    Optional,
+)
 
 import httpx2
 from authlib.integrations.httpx_client import AsyncOAuth2Client
@@ -547,7 +556,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
         kwargs["content"] = content
 
         try:
-            transport.headers["Content-Type"] = encoding  # type: ignore[attr-defined]
+            transport.headers = {"Content-Type": encoding}
             return await transport.async_call(
                 TransportArgs(
                     path="/processes",
@@ -565,7 +574,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
                 )
             )
         finally:
-            del transport.headers["Content-Type"]  # type: ignore[attr-defined]
+            del transport.headers["Content-Type"]
 
     async def replace_process(
         self,
@@ -613,7 +622,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
         kwargs["content"] = content
 
         try:
-            transport.headers["Content-Type"] = encoding  # type: ignore[attr-defined]
+            transport.headers = {"Content-Type": encoding}
             return await transport.async_call(
                 TransportArgs(
                     path="/processes/{processId}",
@@ -636,7 +645,7 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
                 )
             )
         finally:
-            del transport.headers["Content-Type"]  # type: ignore[attr-defined]
+            del transport.headers["Content-Type"]
 
     async def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
         """Remove an exisitng and mutable process by providing
@@ -700,18 +709,22 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
             - `500`: A server error occurred.
         """
         transport = self._get_transport()
-        return await transport.async_call(
-            TransportArgs(
-                path="/processes/{processId}/package",
-                method="get",
-                path_params={"processId": process_id},
-                return_types={"200": OgcApplicationPackage},
-                error_types={
-                    "403": ApiError,
-                    "404": ApiError,
-                    "405": ApiError,
-                    "501": ApiError,
-                },
-                extra_kwargs=kwargs,
+        try:
+            transport.headers = {"Accept": "application/ogcapppkg+json"}
+            return await transport.async_call(
+                TransportArgs(
+                    path="/processes/{processId}/package",
+                    method="get",
+                    path_params={"processId": process_id},
+                    return_types={"200": OgcApplicationPackage},
+                    error_types={
+                        "403": ApiError,
+                        "404": ApiError,
+                        "405": ApiError,
+                        "501": ApiError,
+                    },
+                    extra_kwargs=kwargs,
+                )
             )
-        )
+        finally:
+            del transport.headers["Accept"]
