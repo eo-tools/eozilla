@@ -27,7 +27,7 @@ def coerce_inputs(func: Callable[..., Any], inputs: dict[str, Any]) -> dict[str,
     """Cast Airflow XCom inputs to the types declared in the signature of `func`.
 
     Airflow renders all Jinja {{ params.* }} as strings, so numeric params
-    arrive as str even when declared as float/int in the process function.
+    arrive as str even when declared as float/int in the workflow step function.
     Pydantic models (e.g. PathRef) arrive as dicts after XCom round-trip.
     We use the function's type hints (with Annotated stripped) to coerce them.
 

@@ -10,7 +10,6 @@ from gavicore.util.request import ExecutionRequest
 
 from .artifacts import ArtifactRef, ArtifactStore, ExecutionContext
 from .job import Job, JobCancelledException, JobContext
-from .process import Process
 from .registry import ProcessRegistry
 from .workflow import (
     FromMain,
@@ -18,6 +17,7 @@ from .workflow import (
     Workflow,
     WorkflowStepRegistry,
 )
+from .workflow_step import WorkflowStep
 
 """Processes development API."""
 
@@ -32,8 +32,8 @@ __all__ = [
     "Job",
     "JobContext",
     "JobCancelledException",
-    "Process",
     "ProcessRegistry",
+    "WorkflowStep",
     "WorkflowStepRegistry",
     "Workflow",
 ]

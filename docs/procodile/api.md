@@ -4,14 +4,14 @@ The Procodile Python API is provided by the `procodile` package.
 
 ::: procodile.ProcessRegistry
 
-::: procodile.Process
-
 ::: procodile.Workflow
     options:
       members:
         - description
         - main_step
         - step
+
+::: procodile.WorkflowStep
 
 ::: procodile.Job
 

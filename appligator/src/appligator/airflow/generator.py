@@ -31,7 +31,7 @@ class AirflowGenerator(Generator[Mapping[str, Workflow], ...]):
 
     WARNING: This generator is under development and subject to change anytime.
 
-    Writes one DAG file per registry process to `--dags-folder`.
+    Writes one DAG file per workflow to `--dags-folder`.
     With `--no-skip-build`, it also builds the Docker image the DAGs run in.
     """
 
@@ -98,8 +98,8 @@ class AirflowGenerator(Generator[Mapping[str, Workflow], ...]):
             typer.Option(
                 "--dag-name",
                 help="Custom name for the generated DAG file (without .py extension). "
-                "Defaults to the process ID. If multiple processes are in the registry, "
-                "each gets a suffix: <dag-name>_<process_id>.py.",
+                "Defaults to the workflow ID. With multiple workflows, each file "
+                "is named <dag-name>_<workflow_id>.py.",
             ),
         ] = None,
         cpu_request: Annotated[
@@ -291,17 +291,17 @@ class AirflowGenerator(Generator[Mapping[str, Workflow], ...]):
 
         multi = len(workflows) > 1
 
-        for process_id, workflow in workflows.items():
+        for workflow_id, workflow in workflows.items():
             # Validate the workflow's dependency references before building or rendering.
             _ = workflow.execution_order
             if effective_dag_name:
                 file_stem = (
-                    f"{effective_dag_name}_{process_id}"
+                    f"{effective_dag_name}_{workflow_id}"
                     if multi
                     else effective_dag_name
                 )
             else:
-                file_stem = process_id
+                file_stem = workflow_id
             # TODO: implement this better later
             if not skip_build:
                 effective_image = gen_image(
@@ -310,7 +310,7 @@ class AirflowGenerator(Generator[Mapping[str, Workflow], ...]):
                     use_local_packages=True,
                 )
             dag_code = gen_workflow_dag(
-                dag_id=process_id,
+                dag_id=workflow_id,
                 registry=workflow.registry,
                 image=effective_image,
                 env_from_secrets=effective_secrets,

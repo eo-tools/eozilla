@@ -6,13 +6,13 @@ import unittest
 from gavicore.models.core import ProcessDescription
 from procodile import (
     FromMain,
-    Process,
+    WorkflowStep,
     ProcessRegistry,
     Workflow,
     WorkflowStepRegistry,
 )
 
-from .test_process import f1, f2, f3, f4, f4_fail_ctx
+from .test_workflow_step import f1, f2, f3, f4, f4_fail_ctx
 
 
 class TestProcessRegistry(unittest.TestCase):
@@ -51,10 +51,10 @@ class TestProcessRegistry(unittest.TestCase):
         self.assertEqual(set(description.outputs or {}), {"return_value"})
 
     def test_get_method(self):
-        proc = self.registry.get("first_step")
+        description = self.registry.get("first_step")
         missing = self.registry.get("missing")
 
-        self.assertIsInstance(proc, ProcessDescription)
+        self.assertIsInstance(description, ProcessDescription)
         self.assertIsNone(missing)
 
     def test_get_workflows(self):
@@ -66,8 +66,10 @@ class TestProcessRegistry(unittest.TestCase):
         with self.assertRaises(TypeError):
             wfs["other"] = workflow
         self.assertIsInstance(workflow.registry, WorkflowStepRegistry)
-        self.assertIsInstance(workflow.registry.main["first_step"], Process)
-        self.assertIsInstance(workflow.registry.steps["second_step"]["step"], Process)
+        self.assertIsInstance(workflow.registry.main["first_step"], WorkflowStep)
+        self.assertIsInstance(
+            workflow.registry.steps["second_step"]["step"], WorkflowStep
+        )
         self.assertEqual(
             workflow.registry.steps["second_step"]["dependencies"],
             {"id": {"output": "a", "type": "from_main"}},
@@ -77,20 +79,20 @@ class TestProcessRegistry(unittest.TestCase):
         keys = list(self.registry)
         self.assertEqual(keys, ["first_step"])
 
-    def test_values_yield_processes(self):
+    def test_values_yield_process_descriptions(self):
         values = list(self.registry.values())
 
         self.assertEqual(len(values), 1)
         self.assertIsInstance(values[0], ProcessDescription)
 
-    def test_items_yield_id_and_process(self):
+    def test_items_yield_process_id_and_description(self):
         items = list(self.registry.items())
 
         self.assertEqual(len(items), 1)
-        workflow_id, proc = items[0]
+        process_id, description = items[0]
 
-        self.assertEqual(workflow_id, "first_step")
-        self.assertIsInstance(proc, ProcessDescription)
+        self.assertEqual(process_id, "first_step")
+        self.assertIsInstance(description, ProcessDescription)
 
     def test_get_workflow_returns_workflow(self):
         wf = self.registry.get_workflow("first_step")
@@ -153,25 +155,25 @@ class TestProcessRegistry(unittest.TestCase):
         # use as no-arg decorator
         registry.process(f1)
         self.assertEqual(1, len(registry))
-        self.assertEqual(["tests.test_process:f1"], list(registry.keys()))
+        self.assertEqual(["tests.test_workflow_step:f1"], list(registry.keys()))
 
         # use as decorator with args
         registry.process(id="f2")(f2)
         self.assertEqual(2, len(registry))
-        self.assertEqual(["tests.test_process:f1", "f2"], list(registry.keys()))
+        self.assertEqual(["tests.test_workflow_step:f1", "f2"], list(registry.keys()))
 
         # use as function
         registry.process(f3, id="my_fn3")
         self.assertEqual(3, len(registry))
         self.assertEqual(
-            ["tests.test_process:f1", "f2", "my_fn3"], list(registry.keys())
+            ["tests.test_workflow_step:f1", "f2", "my_fn3"], list(registry.keys())
         )
 
         # use JobContext
         registry.process(f4, id="func4_with_job_ctx")
         self.assertEqual(4, len(registry))
         self.assertEqual(
-            ["tests.test_process:f1", "f2", "my_fn3", "func4_with_job_ctx"],
+            ["tests.test_workflow_step:f1", "f2", "my_fn3", "func4_with_job_ctx"],
             [description.id for description in registry.values()],
         )
 
@@ -184,6 +186,6 @@ class TestProcessRegistry(unittest.TestCase):
             _ = registry["f4_fail_ctx_with_2_job_ctx"]
 
         self.assertEqual(
-            ["tests.test_process:f1", "f2", "my_fn3", "func4_with_job_ctx"],
+            ["tests.test_workflow_step:f1", "f2", "my_fn3", "func4_with_job_ctx"],
             list(registry.keys()),
         )

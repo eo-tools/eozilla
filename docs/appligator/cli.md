@@ -5,7 +5,7 @@ Generate various application formats from your processes.
 Run `appligator generate --help` to list installed generators and their
 summaries. Run `appligator generate <name> --help` to see the selected
 generator's description and options.
-Pass the process registry reference as the first positional argument. The
+Pass the source reference as the first positional argument. The
 [generator's resolver](usage.md#registering-a-generator) determines which
 references it accepts.
 
@@ -13,16 +13,18 @@ references it accepts.
 
 Generate Airflow 3+ DAGs from the given process registry.
 
+Pass an installed registry name or a `module:attribute` reference.
+
 WARNING: This generator is under development and subject to change anytime.
 
-Writes one DAG file per registry process to `--dags-folder`.
+Writes one DAG file per workflow to `--dags-folder`.
 With `--no-skip-build`, it also builds the Docker image the DAGs run in.
 
 **Usage**:
 
 ```console
-$ appligator generate airflow [OPTIONS] [PROCESS_REGISTRY_SPEC]
-$ appligator [OPTIONS] [PROCESS_REGISTRY_SPEC]
+$ appligator generate airflow [OPTIONS] [SOURCE_REFERENCE]
+$ appligator [OPTIONS] [SOURCE_REFERENCE]
 ```
 
 Both forms use the Airflow generator and accept the same generation options.
@@ -30,7 +32,7 @@ Use the second form with `--` before a registry named `generate`.
 
 **Arguments**:
 
-* `[PROCESS_REGISTRY_SPEC]`: Installed process registry name or a direct reference such as `my_package.processes:registry`.
+* `[SOURCE_REFERENCE]`: For Airflow, an installed process registry name or a direct reference such as `my_package.processes:registry`.
 
 **Options**:
 
@@ -40,7 +42,7 @@ Use the second form with `--` before a registry named `generate`.
 * `--version / --no-version`: Show version and exit.  [default: no-version]
 * `--skip-build / --no-skip-build`: Skip building the Docker image and only generate DAG files.  [default: skip-build]
 * `--secret-name TEXT`: Kubernetes secret name to inject as environment variables into every pod (repeatable, e.g. --secret-name my-secret --secret-name other-secret).
-* `--dag-name TEXT`: Custom name for the generated DAG file (without .py extension). Defaults to the process ID. If multiple processes are in the registry, each gets a suffix: <dag-name>_<process_id>.py.
+* `--dag-name TEXT`: Custom name for the generated DAG file (without .py extension). Defaults to the workflow ID. With multiple workflows, each file is named `<dag-name>_<workflow_id>.py`.
 * `--cpu-request TEXT`: CPU request for every pod (e.g. '500m', '1').
 * `--memory-request TEXT`: Memory request for every pod (e.g. '256Mi', '1Gi').
 * `--cpu-limit TEXT`: CPU limit for every pod (e.g. '2').

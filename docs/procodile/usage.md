@@ -29,10 +29,10 @@ The package `procodile` comprises just a few handy top-level components:
 * [class `Job`][procodile.Job] - validates an execution request against a
   workflow and runs it with a job context.
 * [class `ExecutionRequest`][gavicore.util.request.ExecutionRequest] - used to
-  programmatically execute your processes from Python code, for example in
+  run a registered workflow from Python code, for example in
   a unit test or in a custom application.
-* [class `JobContext`][procodile.JobContext] - used inside your process
-  implementations to report progress or check for client-side cancellation.
+* [class `JobContext`][procodile.JobContext] - used inside a workflow step to
+  report progress or check for client-side cancellation.
 * [function `new_cli()`][procodile.cli.new_cli] - creates a CLI for the
   processes in the registry.
 
@@ -51,9 +51,9 @@ results = job.run()
 
 ## Development Recipe
 
-Framework usage is simple, it is a 3-step process:
+Set up Procodile in three steps.
 
-1. Populate process registry with process(es) derived from your Python functions.
+1. Register Python workflows in a process registry.
 2. Define a CLI instance from that process registry.
 3. Define an entry point script for the CLI instance, so you can run your package
    as an application.
@@ -66,11 +66,9 @@ First, you'll create a process registry object of type `ProcessRegistry`.
 For each process you plan to expose you implement a workflow
 that comprises a single or multiple Python functions:
 
-- To define a entry point to the process, write a Python function and decorate it 
-  with `@registry.main`. This registers the function as an exposed, 
-  executable process.
-- This entry point supports both simple processes (using only `main`) 
-  and multi-step workflows (using `main` with additional `steps`).
+- Define the main step as a Python function decorated with `@registry.main`.
+  This registers a workflow and exposes its process description.
+- A workflow can contain just the main step or include dependent steps.
 - To do this, add steps using the `@your_function.step` decorator, where 
   `your_function` is the function decorated with `@registry.main`.
 
@@ -85,7 +83,7 @@ can be used to report progress and to check for job cancellation.
 You can get the job context inside the function body via `JobContext.get()`
 or declare it as a function argument of type `JobContext`.
 
-Process inputs, such as the arguments `path` or `factor` above,
+Workflow inputs, such as the arguments `path` or `factor` above,
 can be further specified by
 [`pydantic.Field`](https://docs.pydantic.dev/latest/concepts/fields/) annotations.
 Field annotations for an argument can be provided via the `inputs` dictionary
@@ -96,16 +94,10 @@ or preferably as part of the type declaration using the Python `Annotated`
 special form. An example for the latter is
 `factor: Annotated[float, Field(title="Scaling factor", gt=0., le=10.)] = 1.0`.
 
-Use `main` decorator to express a process that comprises multiple steps that 
-require a reference to the main entry point.
+Use `@registry.main` for workflows with dependent steps.
+For a single-step workflow, you can also use its alias `@registry.process`.
 
-Use `process` decorator to express a process that has no steps, hence requires 
-no reference to a main step. 
-
-This is purely for semantic reasons, in fact, the `process` decorator is an 
-alias for `main` decorator.
-
-Should your process have many arguments, you may consider defining them elsewhere
+If the main step has many arguments, consider defining them
 in a dedicated _pydantic Model_ derived from
 [`pydantic.BaseModel`](https://docs.pydantic.dev/latest/concepts/models/), pass
 it as single parameter to your function, and pass `inputs_arg=True` to the
@@ -248,7 +240,7 @@ published process `primes_between`:
 
 ### Executing a process
 
-To execute your processes, see help for the `execute-process` (or short `ep`)
+To run a registered workflow, see help for the `execute-process` (or short `ep`)
 subcommand:
 
 ![process-ep-cli.png](../assets/process-ep-cli.png)
@@ -280,7 +272,7 @@ The process request file format in detail:
   Values are of type [Output][gavicore.models.core.Output]
   and should be supported by the given process.
 - `subscriber`: Optional object comprising callback
-  URLs that are informed about process status changes
+  URLs that receive job status updates
   while the processing takes place. The URLs are `successUri`,
   `inProgressUri`, and `failedUri` and none is required.
   See also [Subscriber][gavicore.models.core.Subscriber].

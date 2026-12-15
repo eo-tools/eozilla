@@ -17,7 +17,7 @@ from gavicore.models.core import (
     Schema,
 )
 from gavicore.util.testing import BaseModelMixin
-from procodile import JobContext, Process
+from procodile import JobContext, WorkflowStep
 
 
 def f1(x: float, y: float) -> float:
@@ -75,20 +75,20 @@ def f5_too_many_args(ctx: JobContext, u: InputArg, v: float) -> str:
 
 
 # noinspection PyMethodMayBeStatic,PyArgumentList
-class RegisteredProcessTest(BaseModelMixin, TestCase):
+class RegisteredWorkflowStepTest(BaseModelMixin, TestCase):
     # noinspection PyMethodMayBeStatic
     def test_create_fail(self):
         with pytest.raises(TypeError, match="function argument must be callable"):
             # noinspection PyTypeChecker
-            Process.create(42)
+            WorkflowStep.create(42)
 
     def test_create_f1(self):
-        process = Process.create(f1)
-        self.assertIsInstance(process, Process)
-        self.assertIs(f1, process.function)
-        proc_desc = process.description
+        step = WorkflowStep.create(f1)
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f1, step.function)
+        proc_desc = step.description
         self.assertIsInstance(proc_desc, ProcessDescription)
-        self.assertEqual("tests.test_process:f1", proc_desc.id)
+        self.assertEqual("tests.test_workflow_step:f1", proc_desc.id)
         self.assertEqual("0.0.0", proc_desc.version)
         self.assertEqual(None, proc_desc.title)
         self.assertEqual("This is f1.", proc_desc.description)
@@ -116,17 +116,17 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
 
     # noinspection PyMethodMayBeStatic
     def test_create_f1_with_input_fields(self):
-        process = Process.create(
+        step = WorkflowStep.create(
             f1,
             inputs={
                 "x": Field(title="A wonderful X", ge=0.0),
                 "y": Field(title="A beautiful Y", lt=1.0),
             },
         )
-        self.assertIsInstance(process, Process)
-        self.assertIs(f1, process.function)
-        self.assertEqual(None, process.job_ctx_arg)
-        proc_desc = process.description
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f1, step.function)
+        self.assertEqual(None, step.job_ctx_arg)
+        proc_desc = step.description
         proc_inputs = proc_desc.inputs
         proc_outputs = proc_desc.outputs
         self.assertIsInstance(proc_inputs, dict)
@@ -156,16 +156,16 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
 
     # noinspection PyMethodMayBeStatic
     def test_create_f1_with_one_input_field(self):
-        process = Process.create(
+        step = WorkflowStep.create(
             f1,
             inputs={
                 "y": Field(title="A beautiful Y", lt=1.0),
             },
         )
-        self.assertIsInstance(process, Process)
-        self.assertIs(f1, process.function)
-        self.assertEqual(None, process.job_ctx_arg)
-        proc_desc = process.description
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f1, step.function)
+        self.assertEqual(None, step.job_ctx_arg)
+        proc_desc = step.description
         proc_inputs = proc_desc.inputs
         proc_outputs = proc_desc.outputs
         self.assertIsInstance(proc_inputs, dict)
@@ -192,13 +192,13 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         )
 
     def test_create_f2(self):
-        process = Process.create(f2)
-        self.assertIsInstance(process, Process)
-        self.assertIs(f2, process.function)
-        self.assertEqual(None, process.job_ctx_arg)
-        proc_desc = process.description
+        step = WorkflowStep.create(f2)
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f2, step.function)
+        self.assertEqual(None, step.job_ctx_arg)
+        proc_desc = step.description
         self.assertIsInstance(proc_desc, ProcessDescription)
-        self.assertEqual("tests.test_process:f2", proc_desc.id)
+        self.assertEqual("tests.test_workflow_step:f2", proc_desc.id)
         self.assertEqual("0.0.0", proc_desc.version)
         self.assertEqual(None, proc_desc.title)
         self.assertEqual("This is f2.", proc_desc.description)
@@ -241,7 +241,7 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         )
 
     def test_create_f2_with_input_and_output_descriptions(self):
-        process = Process.create(
+        step = WorkflowStep.create(
             f2,
             inputs={
                 "a": InputDescription(
@@ -262,11 +262,11 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
                 ),
             },
         )
-        self.assertIsInstance(process, Process)
-        self.assertIs(f2, process.function)
-        proc_desc = process.description
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f2, step.function)
+        proc_desc = step.description
         self.assertIsInstance(proc_desc, ProcessDescription)
-        self.assertEqual("tests.test_process:f2", proc_desc.id)
+        self.assertEqual("tests.test_workflow_step:f2", proc_desc.id)
         self.assertEqual("0.0.0", proc_desc.version)
         self.assertEqual(None, proc_desc.title)
         self.assertEqual("This is f2.", proc_desc.description)
@@ -312,17 +312,17 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         )
 
     def test_create_f2_with_one_output_field(self):
-        process = Process.create(
+        step = WorkflowStep.create(
             f2,
             outputs={
                 "point": Field(title="A point (x, y)"),
             },
         )
-        self.assertIsInstance(process, Process)
-        self.assertIs(f2, process.function)
-        proc_desc = process.description
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f2, step.function)
+        proc_desc = step.description
         self.assertIsInstance(proc_desc, ProcessDescription)
-        self.assertEqual("tests.test_process:f2", proc_desc.id)
+        self.assertEqual("tests.test_workflow_step:f2", proc_desc.id)
         self.assertEqual("0.0.0", proc_desc.version)
         self.assertEqual(None, proc_desc.title)
         self.assertEqual("This is f2.", proc_desc.description)
@@ -346,18 +346,18 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         )
 
     def test_create_f2_with_two_output_fields(self):
-        process = Process.create(
+        step = WorkflowStep.create(
             f2,
             outputs={
                 "x": Field(title="The X", ge=0.0),
                 "y": Field(title="The Y", lt=1.0),
             },
         )
-        self.assertIsInstance(process, Process)
-        self.assertIs(f2, process.function)
-        proc_desc = process.description
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f2, step.function)
+        proc_desc = step.description
         self.assertIsInstance(proc_desc, ProcessDescription)
-        self.assertEqual("tests.test_process:f2", proc_desc.id)
+        self.assertEqual("tests.test_workflow_step:f2", proc_desc.id)
         self.assertEqual("0.0.0", proc_desc.version)
         self.assertEqual(None, proc_desc.title)
         self.assertEqual("This is f2.", proc_desc.description)
@@ -387,11 +387,11 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         with pytest.raises(
             TypeError,
             match=(
-                r"function 'tests\.test_process:f1': "
+                r"function 'tests\.test_workflow_step:f1': "
                 r"return type must be tuple\[\] with arguments"
             ),
         ):
-            Process.create(
+            WorkflowStep.create(
                 f1,
                 outputs={
                     "x": Field(title="The X", ge=0.0),
@@ -404,12 +404,12 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         with pytest.raises(
             ValueError,
             match=(
-                r"function 'tests\.test_process:f1': "
+                r"function 'tests\.test_workflow_step:f1': "
                 r"all input names must have corresponding parameter names; "
                 r"invalid input name\(s\)\: 'u', 'v'"
             ),
         ):
-            Process.create(
+            WorkflowStep.create(
                 f1,
                 inputs={
                     "x": Field(title="The valid X", ge=0.0),
@@ -424,11 +424,11 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         with pytest.raises(
             ValueError,
             match=(
-                r"function 'tests\.test_process:f2': "
+                r"function 'tests\.test_workflow_step:f2': "
                 r"number of outputs must match number of tuple\[\] arguments"
             ),
         ):
-            Process.create(
+            WorkflowStep.create(
                 f2,
                 outputs={
                     "x": Field(title="The X", ge=0.0),
@@ -438,10 +438,10 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
             )
 
     def test_create_f1_with_props(self):
-        process = Process.create(f1, id="foo", version="1.0.2", title="My Foo")
-        self.assertIsInstance(process, Process)
-        self.assertIs(f1, process.function)
-        process_desc = process.description
+        step = WorkflowStep.create(f1, id="foo", version="1.0.2", title="My Foo")
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f1, step.function)
+        process_desc = step.description
         self.assertIsInstance(process_desc, ProcessDescription)
         self.assertEqual("foo", process_desc.id)
         self.assertEqual("1.0.2", process_desc.version)
@@ -451,12 +451,12 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
         self.assertIsInstance(process_desc.outputs, dict)
 
     def test_create_f3(self):
-        process = Process.create(f3, id="f3")
-        self.assertIsInstance(process, Process)
-        self.assertEqual(None, process.job_ctx_arg)
+        step = WorkflowStep.create(f3, id="f3")
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertEqual(None, step.job_ctx_arg)
         self.assertEqual(
             {"point1", "point2"},
-            set(process.description.inputs.keys()),
+            set(step.description.inputs.keys()),
         )
         self.assertBaseModelEqual(
             InputDescription(
@@ -480,14 +480,14 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
                     }
                 ),
             ),
-            process.description.inputs["point1"],
+            step.description.inputs["point1"],
         )
 
     def test_create_f4(self):
-        process = Process.create(f4, id="f4")
-        self.assertIsInstance(process, Process)
-        self.assertIs(f4, process.function)
-        self.assertEqual("ctx", process.job_ctx_arg)
+        step = WorkflowStep.create(f4, id="f4")
+        self.assertIsInstance(step, WorkflowStep)
+        self.assertIs(f4, step.function)
+        self.assertEqual("ctx", step.job_ctx_arg)
 
     def test_create_f4_fail_ctx(self):
         with pytest.raises(
@@ -495,39 +495,39 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
             match="function '.*:f4_fail_ctx': only one parameter "
             "can have type JobContext, but found 'ctx' and 'ctx2'",
         ):
-            Process.create(f4_fail_ctx, id="f4_fail_ctx")
+            WorkflowStep.create(f4_fail_ctx, id="f4_fail_ctx")
 
     def test_create_f5(self):
-        def assert_process_ok(p: Process):
-            self.assertIsInstance(p, Process)
+        def assert_step_ok(p: WorkflowStep):
+            self.assertIsInstance(p, WorkflowStep)
             self.assertIs(f5, p.function)
             self.assertEqual("ctx", p.job_ctx_arg)
             self.assertIsInstance(p.description, ProcessDescription)
             self.assertIsInstance(p.description.inputs, dict)
             return p.description.inputs
 
-        def assert_input_arg_expanded(p: Process):
-            inputs = assert_process_ok(p)
+        def assert_input_arg_expanded(p: WorkflowStep):
+            inputs = assert_step_ok(p)
             self.assertEqual(["arg1", "arg2", "kwarg1", "kwarg2"], list(inputs.keys()))
             self.assertTrue(
                 all(map(lambda v: isinstance(v, InputDescription), inputs.values()))
             )
 
-        def assert_input_arg_untouched(p: Process):
-            inputs = assert_process_ok(p)
+        def assert_input_arg_untouched(p: WorkflowStep):
+            inputs = assert_step_ok(p)
             self.assertEqual(["arg"], list(inputs.keys()))
             self.assertTrue(
                 all(map(lambda v: isinstance(v, InputDescription), inputs.values()))
             )
 
-        process = Process.create(f5, id="f5", inputs_arg="arg")
-        assert_input_arg_expanded(process)
+        step = WorkflowStep.create(f5, id="f5", inputs_arg="arg")
+        assert_input_arg_expanded(step)
 
-        process = Process.create(f5, id="f5", inputs_arg=True)
-        assert_input_arg_expanded(process)
+        step = WorkflowStep.create(f5, id="f5", inputs_arg=True)
+        assert_input_arg_expanded(step)
 
-        process = Process.create(f5, id="f5", inputs_arg=False)
-        assert_input_arg_untouched(process)
+        step = WorkflowStep.create(f5, id="f5", inputs_arg=False)
+        assert_input_arg_untouched(step)
 
     def test_create_f5_with_wrong_input_arg(self):
         with pytest.raises(
@@ -535,7 +535,7 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
             match="function '.*:f5': specified inputs argument is not an "
             "argument of the function \(inputs_arg='x'\)",
         ):
-            Process.create(f5, id="f5", inputs_arg="x")
+            WorkflowStep.create(f5, id="f5", inputs_arg="x")
 
     def test_create_f5_wrong_input_arg_type(self):
         with pytest.raises(
@@ -544,7 +544,7 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
             "type of inputs argument 'arg' must be a subclass "
             "of BaseModel",
         ):
-            Process.create(
+            WorkflowStep.create(
                 f5_wrong_input_arg_type, id="f5_wrong_input_arg_type", inputs_arg="arg"
             )
 
@@ -554,11 +554,11 @@ class RegisteredProcessTest(BaseModelMixin, TestCase):
             match="function '.*:f5_too_many_args': the inputs argument must "
             "be the only argument \(inputs_arg='u'\)",
         ):
-            Process.create(f5_too_many_args, id="f5_too_many_args", inputs_arg="u")
+            WorkflowStep.create(f5_too_many_args, id="f5_too_many_args", inputs_arg="u")
 
 
 def test_create_schema_ok():
-    from procodile.process import _create_schema
+    from procodile.workflow_step import _create_schema
 
     assert _create_schema(
         "create_scene", "input", "thres", {"type": "number"}
@@ -566,7 +566,7 @@ def test_create_schema_ok():
 
 
 def test_create_schema_fail():
-    from procodile.process import _create_schema
+    from procodile.workflow_step import _create_schema
 
     with pytest.raises(
         ValueError,
@@ -576,7 +576,7 @@ def test_create_schema_fail():
 
 
 # noinspection PyArgumentList
-def test_process_output_schema_preserves_references():
+def test_workflow_step_output_schema_preserves_references():
     def result() -> dict[str, str]:
         return {"value": "example"}
 
@@ -586,13 +586,13 @@ def test_process_output_schema_preserves_references():
             "properties": {"value": {"$ref": "https://example.org/value.json"}},
         }
     )
-    process = Process.create(
+    step = WorkflowStep.create(
         result, outputs={"result": OutputDescription(schema=schema)}
     )
 
-    output_schema = process.description.outputs["result"].schema_
+    output_schema = step.description.outputs["result"].schema_
     assert output_schema.ref == "https://example.org/result.json"
-    serialized = process.description.model_dump(mode="json", by_alias=True)
+    serialized = step.description.model_dump(mode="json", by_alias=True)
     serialized_schema = serialized["outputs"]["result"]["schema"]
     assert serialized_schema["$ref"] == "https://example.org/result.json"
     assert serialized_schema["properties"]["value"]["$ref"] == (
@@ -604,7 +604,7 @@ def test_process_output_schema_preserves_references():
 
 # noinspection PyArgumentList
 def test_merge_schemas():
-    from procodile.process import _merge_schemas
+    from procodile.workflow_step import _merge_schemas
 
     schema_a = Schema(type="boolean")
     schema_b = Schema(type="integer", default=13)

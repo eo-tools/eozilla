@@ -1,40 +1,33 @@
 # Workflow Development
 
-A workflow defines how multiple python functions are connected and executed together.
-Each workflow has exactly one main process and any number of dependent steps.
-Steps may consume outputs from the main process or from other steps.
+A workflow defines how Python functions are connected and executed.
+Each workflow has exactly one main step and any number of dependent steps.
+Steps may consume outputs from the main step or from other steps.
 
 Workflows are acyclic and are executed in topological order based on declared
 dependencies.
 
-From an OGC API – Processes (Part 3 draft) perspective:
-
-- A workflow behaves like a single process by exposing itself as a process.
-- Internally, it is a directed acyclic graph (DAG) of sub-processes
-- Each workflow step is itself a [valid](#dependency-validation) process
-- Outputs from one step may be consumed as inputs by another step
-
-Workflows allow complex execution graphs to be expressed declaratively while
-remaining compliant with the OGC process model.
+A registered workflow can be exposed as one OGC API process. Its process
+description uses the main step's inputs and the terminal step's outputs.
 
 ## Conceptual Model (OGC Alignment)
 
-| Concept         | Meaning                                                                                                                                             |
-|-----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
-| Workflow        | A directed, acyclic graph of processes with a single main entry point and a single output, where all data dependencies are explicitly declared.     |
-| Main step       | The primary entrypoint declared using `registry.main()`                                                                                             |
-| Step            | A sub-process within the workflow, defined using `your_process.step()` where `your_process` is the python function decorated with `registry.main()` |
-| Dependency      | A data relationship between process inputs and outputs                                                                                              |
-| Execution order | A topologically sorted process graph                                                                                                                |
+| Concept | Meaning |
+|---------|---------|
+| Workflow | A directed acyclic graph of Python steps with one main step and one terminal step. |
+| Main step | The entry point declared using `registry.main()`. |
+| Step | A Python function registered as part of a workflow. Register dependent steps using `workflow.step()`. |
+| Dependency | A link from one step's output to another step's input. |
+| Execution order | The topological order of the workflow's steps. |
 
 A workflow must:
 
 - Define exactly one main entrypoint
 - Define exactly one output step
 - Contain no cycles
-- Explicitly declare all inter-process dependencies
+- Explicitly declare all dependencies between steps
 
-## WorkflowRegistry — Conceptual Overview
+## ProcessRegistry Overview
 
 ### Motivation
 
@@ -150,11 +143,11 @@ def main_step(id: str) -> str:
     return id.upper()
 ```
 
-## Defining Workflow Steps (Sub-Processes)
+## Defining Workflow Steps
 
 Workflow steps are defined using the `@main_step.step` decorator.
 
-Each step is a process that may depend on:
+A step can receive outputs from either of these sources.
 
 - Outputs from the main step
 - Outputs from other workflow steps
@@ -298,7 +291,7 @@ If no outputs are declared, the return value is exposed as  `"return_value"`.
 ### Output Resolution Rules
 
 Workflow execution follows strict output normalization rules.
-These rules apply uniformly to main and step processes.
+These rules apply to the main step and every dependent step.
 
 #### 1. No output specification
 

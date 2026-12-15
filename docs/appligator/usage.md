@@ -65,10 +65,10 @@ appligator generate airflow my_app.processes:registry \
 The existing `appligator my_app.processes:registry` form also selects Airflow.
 Run `appligator generate airflow --help` for the supported options.
 
-For each process in the registry, Appligator writes a standalone Python DAG
-file to `--dags-folder`. The file name defaults to `<process_id>.py`; use
-`--dag-name` to override it. With multiple processes and a custom name, each
-file gets a `<dag-name>_<process_id>.py` suffix.
+For each workflow in the registry, Appligator writes a standalone Python DAG
+file to `--dags-folder`. The file name defaults to `<workflow_id>.py`. Use
+`--dag-name` to override it. With multiple workflows and a custom name, each
+file is named `<dag-name>_<workflow_id>.py`.
 
 ### 3. Build the Docker image
 

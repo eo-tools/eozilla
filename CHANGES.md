@@ -20,6 +20,7 @@
 
 - **Procodile** registry lookup returns process descriptions. Local execution
   in Procodile and **Wraptile** creates jobs from Python workflows.
+  The Python step type is now `WorkflowStep`.
   **Appligator** generators declare the source they accept. The Airflow
   generator resolves a Procodile registry to its workflows. (#278)
 

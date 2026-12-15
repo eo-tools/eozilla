@@ -282,15 +282,15 @@ def _process_not_found(process_id: str) -> ServiceException:
 
 def _run_imported_job(
     service_ref: str,
-    process_id: str,
+    workflow_id: str,
     process_request: ProcessRequest,
     job_id: str,
 ) -> tuple[JobInfo, JobResults | None]:
     service = LocalService.resolve_reference(service_ref)
     try:
-        workflow = service.process_registry.get_workflow(process_id)
+        workflow = service.process_registry.get_workflow(workflow_id)
     except KeyError as e:
-        raise RuntimeError(f"Workflow {process_id!r} does not exist") from e
+        raise RuntimeError(f"Workflow {workflow_id!r} does not exist") from e
     job = Job.create(workflow, process_request, job_id=job_id)
     job_results = job.run()
     return job.job_info, job_results

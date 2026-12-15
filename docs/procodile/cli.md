@@ -18,13 +18,13 @@ $ procodile-example [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `execute-process`: Execute a process.
+* `execute-process`: Run the Python workflow registered for a process.
 * `list-processes`: List all processes.
 * `get-process`: Get details of a process.
 
 ## `procodile-example execute-process`
 
-Execute a process.
+Run the Python workflow registered for a process.
 
 The process request to be submitted may be read from a file given
 by `--request`, or from `stdin`, or from the `process_id` argument

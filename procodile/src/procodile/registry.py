@@ -28,8 +28,8 @@ class ProcessRegistry(Mapping[str, ProcessDescription]):
 
     # --- Overriding Mapping interface ---
 
-    def __getitem__(self, workflow_id: str) -> ProcessDescription:
-        return self.get_workflow(workflow_id).description
+    def __getitem__(self, process_id: str) -> ProcessDescription:
+        return self.get_workflow(process_id).description
 
     def __iter__(self):
         return iter(self._workflows)
@@ -74,21 +74,18 @@ class ProcessRegistry(Mapping[str, ProcessDescription]):
     ) -> Callable[[Callable], Workflow] | Callable:
         """
         A decorator that can be applied to a user function in order to
-        register it as a process in this registry.
+        register it as the main step of a Python workflow.
 
         Note:
 
-            - Use `main` decorator to express a process that comprises multiple steps
-              that require a reference to the main entry point.
-
-            - Use `process` decorator to express a process that has no steps,
-              hence requires no reference to a main step.
+            - Use `main` to define a workflow with dependent steps.
+            - Use the `process` alias for a workflow with only a main step.
 
         The decorator can be used with or without parameters.
 
         Args:
             function: The decorated function that is passed automatically since
-                `process()` is a decorator function.
+                `main()` is a decorator function.
             id: Optional process identifier. Must be unique within the registry.
                 If not provided, the fully qualified function name will be used.
             version: Optional version identifier. If not provided, `"0.0.0"`
@@ -110,7 +107,7 @@ class ProcessRegistry(Mapping[str, ProcessDescription]):
                 dictionary. In this case, the function must return a typed `tuple` and
                 output names refer to the items of the tuple in given order.
             inputs_arg: Specifies the use of an _inputs argument_. An inputs argument
-                is a container for the actual process inputs. If specified, it must
+                is a container for the workflow inputs. If specified, it must
                 be the only function argument (besides an optional job context
                 argument) and must be a subclass of `pydantic.BaseModel`.
                 If `inputs_arg` is `True` the only argument will be the input argument,
@@ -139,8 +136,8 @@ class ProcessRegistry(Mapping[str, ProcessDescription]):
             return register_workflow
         return register_workflow(function)
 
-    # alias for main, when users need to define just process without any steps
     process = main
+    """Alias for authoring a workflow with a single step."""
 
     def get_workflow(self, workflow_id: str) -> Workflow:
         """Return the Python workflow for an ID, or raise `KeyError`."""

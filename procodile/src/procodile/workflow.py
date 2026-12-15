@@ -9,7 +9,7 @@ from typing import Annotated, Any, Callable, Literal, TypedDict, get_args, get_o
 from gavicore.models.core import ProcessDescription
 
 from .artifacts import ArtifactStore, ExecutionContext, NullArtifactStore
-from .process import Process
+from .workflow_step import WorkflowStep
 
 
 class FromMainDependency(TypedDict):
@@ -67,14 +67,13 @@ class StepEntry(TypedDict):
 
     Attributes:
         step:
-            The ``Process`` object representing the executable step with metadata as
-            per OGC Processes Part 1.
+            The Python function and metadata for this workflow step.
         dependencies:
             A mapping from parameter names to dependency specifications
             describing how each input value is resolved.
     """
 
-    step: Process
+    step: WorkflowStep
     dependencies: dict[str, DependencySpec]
 
 
@@ -118,8 +117,8 @@ class WorkflowStepRegistry:
     A *step* is a Python function annotated with either the `.main` or `.step`
     decorator and represents a unit of execution within a workflow.
 
-    Internally, each step is a mapping from step identifiers to
-    [Process][procodile.process.Process] instances.
+    The registry associates step identifiers with
+    [WorkflowStep][procodile.WorkflowStep] instances.
 
     Each workflow **must define exactly one** `.main` step, which serves as the
     entry point. Defining more than one `.main` step will raise an error.
@@ -129,7 +128,7 @@ class WorkflowStepRegistry:
     """
 
     def __init__(self):
-        self.main: dict[str, Process] = {}
+        self.main: dict[str, WorkflowStep] = {}
         self.steps: dict[str, StepEntry] = {}
 
     def register_main(self, fn: Callable, **kwargs) -> Callable:
@@ -139,8 +138,8 @@ class WorkflowStepRegistry:
         if outputs:
             kwargs["outputs"] = outputs
 
-        main_process = Process.create(fn, **kwargs)
-        self.main[main_process.description.id] = main_process
+        main_step = WorkflowStep.create(fn, **kwargs)
+        self.main[main_step.description.id] = main_step
         return fn
 
     def register_step(self, fn: Callable, **kwargs) -> Callable:
@@ -177,7 +176,7 @@ class WorkflowStepRegistry:
         if outputs:
             kwargs["outputs"] = outputs
 
-        step = Process.create(fn, **kwargs)
+        step = WorkflowStep.create(fn, **kwargs)
         self.steps[step.description.id] = {"step": step, "dependencies": dependencies}
         return fn
 
@@ -223,18 +222,10 @@ class WorkflowStepRegistry:
 
 class Workflow:
     """
-    A workflow is a directed, acyclic composition of multiple steps (processes).
+    A Python definition with a main step and optional dependent steps.
 
-    Each workflow is exposed to users as a **single OGC API Process**, even though
-    internally it consists of multiple dependent steps executed in sequence based
-    on their defined dependencies.
-
-    When a user requests execution of a workflow, the system orchestrates the
-    execution of each step in the correct order. From the user's
-    perspective, however, the workflow behaves exactly like an individual process.
-
-    Each step within a workflow conforms to the OGC API – Processes (Part 3 draft)
-    process model and is itself a process.
+    The workflow runs its steps in dependency order. A registered workflow can
+    be exposed as one OGC API process.
     """
 
     def __init__(
@@ -261,13 +252,13 @@ class Workflow:
         return self.run(**kwargs)
 
     @property
-    def main_step(self) -> Process:
+    def main_step(self) -> WorkflowStep:
         """Return the Python binding for the main step."""
         return next(iter(self.registry.main.values()))
 
     @property
     def description(self) -> ProcessDescription:
-        """Return a copy of the public description with the terminal step's outputs."""
+        """Return a copy of the process description with the terminal step's outputs."""
         main_description = self.main_step.description
         outputs = main_description.outputs
         if self.registry.steps:
@@ -454,7 +445,7 @@ class DependencyGraph:
     of a workflow and producing a valid execution order.
     """
 
-    def __init__(self, main: dict[str, Process], steps: dict[str, StepEntry]):
+    def __init__(self, main: dict[str, WorkflowStep], steps: dict[str, StepEntry]):
         self.main = main
         self.steps = steps
 

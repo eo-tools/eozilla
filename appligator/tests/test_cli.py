@@ -440,7 +440,7 @@ class CliTest(TestCase):
             result = runner.invoke(
                 cli,
                 [
-                    # registry has multiple processes so multi=True
+                    # The registry has multiple workflows.
                     "wraptile.services.local.testing:service.process_registry",
                     "--dags-folder",
                     tmpdir,

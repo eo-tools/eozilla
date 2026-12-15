@@ -20,7 +20,7 @@ from .schema import model_class_to_openapi_schema_dict
 
 
 @dataclass
-class Process:
+class WorkflowStep:
     """
     The Python function and metadata for a workflow step.
 
@@ -29,7 +29,7 @@ class Process:
         signature: The signature of `function`.
         job_ctx_arg: Name of the optional `JobContext` argument.
         model_class: Pydantic model class for the arguments of `function`.
-        description: Process description modeled after
+        description: Step metadata represented as a description modeled after
             [OGC API - Processes - Part 1: Core](https://docs.ogc.org/is/18-062r2/18-062r2.html#toc37).
     """
 
@@ -53,24 +53,21 @@ class Process:
         inputs: Optional[dict[str, FieldInfo | InputDescription]] = None,
         outputs: Optional[dict[str, FieldInfo | OutputDescription]] = None,
         inputs_arg: str | bool = False,
-    ) -> "Process":
-        """Create a new instance of this dataclass.
+    ) -> "WorkflowStep":
+        """Create a workflow step from a Python function.
 
-        Called by the `process_registry.main()` and by the `your_function.step()`
-        decorator, where `your_function` is the function decorated with `main()`.
-
-        Not intended to be used by clients.
+        The `registry.main()` and `workflow.step()` decorators call this method
+        when registering a step.
 
         Args:
-            function: The decorated function that is passed automatically since
-                `process()` is a decorator function.
-            id: Optional process identifier. Must be unique within the registry.
-                If not provided, the fully qualified function name will be used.
+            function: The decorated Python function.
+            id: Optional step identifier. Must be unique within the workflow.
+                If omitted, use the fully qualified function name.
             version: Optional version identifier. If not provided, `"0.0.0"`
                 will be used.
-            title: Optional, short process title.
-            description: Optional, detailed description of the process. If not
-                provided, the function's docstring, if any, will be used.
+            title: Optional, short step title.
+            description: Optional, detailed description of the step. If omitted,
+                use the function's docstring when available.
             inputs: Optional mapping from function argument names
                 to [`pydantic.Field`](https://docs.pydantic.dev/latest/concepts/fields/)
                 or [`InputDescription`][gavicore.models.core.InputDescription] instances.
@@ -85,7 +82,7 @@ class Process:
                 dictionary. In this case, the function must return a typed `tuple` and
                 output names refer to the items of the tuple in given order.
             inputs_arg: Specifies the use of an _inputs argument_. An inputs argument
-                is a container for the actual process inputs. If specified, it must
+                is a container for the step's inputs. If specified, it must
                 be the only function argument (besides an optional job context
                 argument) and must be a subclass of `pydantic.BaseModel`.
                 If `inputs_arg` is `True` the only argument will be the input argument,
@@ -105,7 +102,7 @@ class Process:
         output_descriptions = _parse_outputs(
             fn_name, signature.return_annotation, outputs
         )
-        return Process(
+        return WorkflowStep(
             function=function,
             signature=signature,
             model_class=model_class,

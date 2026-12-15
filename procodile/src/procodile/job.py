@@ -34,12 +34,12 @@ class JobCancelledException(Exception):
 
 class JobContext(ABC):
     """
-    Report process progress and check for task cancellation.
+    Report workflow progress and check for job cancellation.
 
-    A process function can retrieve the current job context
+    A workflow function can retrieve the current job context
 
     1. via [JobContext.get()][procodile.JobContext.get] from
-       within a process function, or
+       within a workflow function, or
     2. as a function argument of type [JobContext][procodile.JobContext].
     """
 
@@ -49,11 +49,11 @@ class JobContext(ABC):
         Get the current job context.
 
         Returns the current job context that can be used by
-        process functions to report job progress in percent
+        workflow functions to report job progress in percent
         or via messages and to check whether cancellation
         has been requested.
         This function is intended to be called from within
-        a process function executed as a job. If called as a usual
+        a workflow function executed as part of a job. If called as a usual
         Python function (without a job serving as context), the
         returned context will have no-op methods only.
 

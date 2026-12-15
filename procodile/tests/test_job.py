@@ -19,7 +19,7 @@ from procodile import (
 )
 from procodile.job import NullJobContext
 
-from .test_process import f1
+from .test_workflow_step import f1
 
 
 def fn_success(x: int, y: int) -> int:

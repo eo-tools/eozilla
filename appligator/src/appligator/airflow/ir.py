@@ -35,7 +35,7 @@ def workflow_to_ir(
     It is the only place that understands (after this step, DAG renderer just uses
     the IR representation):
     - WorkflowStepRegistry
-    - Process metadata
+    - Workflow step metadata
     - FromMain / FromStep dependency semantics
 
     Responsibilities:
