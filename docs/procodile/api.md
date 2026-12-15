@@ -13,6 +13,8 @@ The Procodile Python API is provided by the `procodile` package.
 
 ::: procodile.WorkflowStep
 
+The top-level import `from procodile import Process` resolves to `WorkflowStep`.
+
 ::: procodile.Job
 
 ::: procodile.JobContext

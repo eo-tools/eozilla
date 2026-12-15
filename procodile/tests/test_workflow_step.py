@@ -17,7 +17,11 @@ from gavicore.models.core import (
     Schema,
 )
 from gavicore.util.testing import BaseModelMixin
-from procodile import JobContext, WorkflowStep
+from procodile import JobContext, Process, WorkflowStep
+
+
+def test_process_alias():
+    assert Process is WorkflowStep
 
 
 def f1(x: float, y: float) -> float:

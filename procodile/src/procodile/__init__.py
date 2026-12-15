@@ -21,6 +21,9 @@ from .workflow_step import WorkflowStep
 
 """Processes development API."""
 
+Process = WorkflowStep
+"""Compatibility alias for [WorkflowStep][procodile.WorkflowStep]."""
+
 __all__ = [
     "ArtifactRef",
     "ArtifactStore",
@@ -32,6 +35,7 @@ __all__ = [
     "Job",
     "JobContext",
     "JobCancelledException",
+    "Process",
     "ProcessRegistry",
     "WorkflowStep",
     "WorkflowStepRegistry",
