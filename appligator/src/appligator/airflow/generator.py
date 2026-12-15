@@ -2,13 +2,14 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from appligator import Generator, __version__
-from procodile import ProcessRegistry
+from procodile import ProcessRegistry, Workflow
 
 EOZILLA_PATH = Path(__file__).parents[4].resolve()
 DEFAULT_DAGS_FOLDER = EOZILLA_PATH / "eozilla-airflow/dags"
@@ -22,9 +23,11 @@ def _show_version(value: bool) -> bool:
     return value
 
 
-class AirflowGenerator(Generator[...]):
+class AirflowGenerator(Generator[Mapping[str, Workflow], ...]):
     """
     Generate Airflow 3+ DAGs from the given process registry.
+
+    Pass an installed registry name or a `module:attribute` reference.
 
     WARNING: This generator is under development and subject to change anytime.
 
@@ -32,9 +35,13 @@ class AirflowGenerator(Generator[...]):
     With `--no-skip-build`, it also builds the Docker image the DAGs run in.
     """
 
+    def resolve_source(self, reference: str) -> Mapping[str, Workflow]:
+        """Resolve a Procodile registry reference to its Python workflows."""
+        return ProcessRegistry.resolve_reference(reference).workflows()
+
     def generate(
         self,
-        process_registry: ProcessRegistry,
+        workflows: Mapping[str, Workflow],
         /,
         dags_folder: Annotated[
             Path,
@@ -162,7 +169,7 @@ class AirflowGenerator(Generator[...]):
             ),
         ] = None,
     ) -> None:
-        """Write DAG files from the resolved registry and optionally build the image."""
+        """Write DAG files from the workflows and optionally build the image."""
         _show_version(version)
 
         import datetime
@@ -282,10 +289,11 @@ class AirflowGenerator(Generator[...]):
 
         dags_folder.mkdir(exist_ok=True)
 
-        process_ids = list(process_registry.keys())
-        multi = len(process_ids) > 1
+        multi = len(workflows) > 1
 
-        for process_id, _process in process_registry.items():
+        for process_id, workflow in workflows.items():
+            # Validate the workflow's dependency references before building or rendering.
+            _ = workflow.execution_order
             if effective_dag_name:
                 file_stem = (
                     f"{effective_dag_name}_{process_id}"
@@ -297,13 +305,13 @@ class AirflowGenerator(Generator[...]):
             # TODO: implement this better later
             if not skip_build:
                 effective_image = gen_image(
-                    process_registry.get_workflow(process_id).registry,
+                    workflow.registry,
                     image_name=effective_image,
                     use_local_packages=True,
                 )
             dag_code = gen_workflow_dag(
                 dag_id=process_id,
-                registry=process_registry.get_workflow(process_id).registry,
+                registry=workflow.registry,
                 image=effective_image,
                 env_from_secrets=effective_secrets,
                 resources=resources,

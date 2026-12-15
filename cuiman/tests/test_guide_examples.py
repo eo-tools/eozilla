@@ -92,7 +92,7 @@ def test_failure_example_matches_local_process(client, monkeypatch):
     process_id = client.execute_process.call_args.args[0]
     request = client.execute_process.call_args.kwargs["request"]
     monkeypatch.setattr("wraptile.services.local.testing.time.sleep", lambda _: None)
-    job = Job.create(service.process_registry.get(process_id), request)
+    job = Job.create(service.process_registry.get_workflow(process_id), request)
     assert job.run() is None
     assert job.job_info.status == api.JobStatus.failed
     assert job.job_info.message == "Woke up too early"
@@ -103,7 +103,9 @@ def test_prime_example_matches_local_process(monkeypatch, client):
     api.example_session()
     process_id = client.execute_process.call_args.args[0]
     request = client.execute_process.call_args.kwargs["request"]
-    result = Job.create(service.process_registry.get(process_id), request).run()
+    result = Job.create(
+        service.process_registry.get_workflow(process_id), request
+    ).run()
     assert result.root["return_value"] == [
         11,
         13,
@@ -213,7 +215,9 @@ def scene_context(tmp_path, request):
         REQUEST_PATH.read_text(encoding="utf-8")
     )
     scene_request.inputs["output_path"] = str(tmp_path / filename)
-    job = Job.create(service.process_registry.get("simulate_scene"), scene_request)
+    job = Job.create(
+        service.process_registry.get_workflow("simulate_scene"), scene_request
+    )
     results = job.run()
     assert job.job_info.status == api.JobStatus.successful
     return JobResultReadContext(

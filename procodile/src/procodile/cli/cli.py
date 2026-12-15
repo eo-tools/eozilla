@@ -151,13 +151,14 @@ def new_cli(
             subscribers=request_subscribers,
             request_path=request_file,
         )
-        process_id_ = execution_request.process_id
-        process = registry.get(process_id_)
-        if process is None:
-            typer.echo(f"Process {process_id_!r} not found.", err=True)
-            raise typer.Exit(code=1)
+        workflow_id = execution_request.process_id
+        try:
+            workflow = registry.get_workflow(workflow_id)
+        except KeyError:
+            typer.echo(f"Workflow {workflow_id!r} not found.", err=True)
+            raise typer.Exit(code=1) from None
 
-        job = Job.create(process, request=execution_request.to_process_request())
+        job = Job.create(workflow, request=execution_request.to_process_request())
         job_results = job.run()
         if job_results is not None:
             typer.echo(job_results.model_dump_json(indent=2))
@@ -170,7 +171,7 @@ def new_cli(
         typer.echo(
             json.dumps(
                 {
-                    k: v.description.model_dump(
+                    k: description.model_dump(
                         mode="json",
                         by_alias=True,
                         exclude_none=True,
@@ -178,7 +179,7 @@ def new_cli(
                         exclude_unset=True,
                         exclude={"inputs", "outputs"},
                     )
-                    for k, v in registry.items()
+                    for k, description in registry.items()
                 },
                 indent=2,
             )
@@ -192,14 +193,14 @@ def new_cli(
         import json
 
         registry = _get_process_registry(ctx)
-        process = registry.get(process_id)
-        if process is None:
+        description = registry.get(process_id)
+        if description is None:
             typer.echo(f"Process {process_id!r} not found.", err=True)
             raise typer.Exit(code=1)
 
         typer.echo(
             json.dumps(
-                process.description.model_dump(
+                description.model_dump(
                     mode="json",
                     by_alias=True,
                     exclude_defaults=True,

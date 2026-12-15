@@ -30,17 +30,18 @@ def artifacts(tmp_path, monkeypatch):
 @pytest.mark.parametrize("inline", [False, True])
 async def test_process_outputs_products_and_http(inline, artifacts):
     process_id = "create_inline_stac" if inline else "create_linked_stac"
-    process = service.process_registry.get(process_id)
-    assert set(process.description.outputs) == {
+    description = service.process_registry[process_id]
+    workflow = service.process_registry.get_workflow(process_id)
+    assert set(description.outputs) == {
         "item",
         "item_collection",
         "report",
         "item_count",
         "optional",
     }
-    assert process.description.inputs["item_count"].schema_.minimum == 1
-    assert process.description.inputs["item_count"].schema_.maximum == 4
-    job = Job.create(process, ProcessRequest(inputs={"item_count": 2}))
+    assert description.inputs["item_count"].schema_.minimum == 1
+    assert description.inputs["item_count"].schema_.maximum == 4
+    job = Job.create(workflow, ProcessRequest(inputs={"item_count": 2}))
     results = job.run()
     assert isinstance(results, JobResults), job.job_info.message
     outputs = results.model_dump(mode="json")
@@ -123,7 +124,7 @@ async def test_process_outputs_products_and_http(inline, artifacts):
         # No directory enumeration or traversal outside the declared test root.
         assert (await client.get("/testing-stac/")).status_code == 404
         assert (await client.get("/testing-stac/%2e%2e/outside.txt")).status_code == 404
-    second = Job.create(process, ProcessRequest(inputs={"item_count": 1})).run()
+    second = Job.create(workflow, ProcessRequest(inputs={"item_count": 1})).run()
     assert second.root["item_count"] == 1
     assert len(list(artifacts.iterdir())) == 2
     # Cleanup is explicit: every run is confined to the configured directory.
@@ -171,7 +172,7 @@ def test_default_output_configuration(monkeypatch):
 @pytest.mark.parametrize("process_id", ["create_inline_stac", "create_linked_stac"])
 @pytest.mark.parametrize("count", [0, 5])
 def test_input_bounds_reject_before_generation(process_id, count, artifacts):
-    process = service.process_registry.get(process_id)
+    workflow = service.process_registry.get_workflow(process_id)
     with pytest.raises(ValidationError):
-        Job.create(process, ProcessRequest(inputs={"item_count": count}))
+        Job.create(workflow, ProcessRequest(inputs={"item_count": count}))
     assert not artifacts.exists()

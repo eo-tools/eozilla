@@ -92,7 +92,8 @@ processes.
 `ProcessRegistry` is a mapping-like registry that:
 
 - stores internal `Workflow` objects
-- exposes them externally as `Process` objects
+- maps process IDs to `ProcessDescription` objects
+- provides `get_workflow(id)` for callers that need the Python workflow
 
 ### Future Compatibility with Nested Execution Requests
 
@@ -116,7 +117,7 @@ This ensures forward compatibility with the OGC API – Processes Part 3 draft.
 
 ## Creating a Workflow
 
-Workflows are created through a `WorkflowRegistry`.
+Workflows are created through a `ProcessRegistry`.
 
 ```python
 from procodile import ProcessRegistry

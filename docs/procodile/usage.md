@@ -21,21 +21,33 @@ pixi add procodile
 
 The package `procodile` comprises just a few handy top-level components:
 
-* [class `ProcessRegistry`][procodile.ProcessRegistry] - to register your
-  Python functions as processes in a central collection. Each process consists
-  of **one or more Python functions** with explicitly defined dependencies.
-  Internally, these functions are represented as **`Workflow`** objects and
-  orchestrated according to their dependency graph.
-  From the perspective of a Python API user, each workflow is represented as a
-  `Process`, abstracting away the implementation details of a workflow and its
-  step execution dependencies.
-* [class `ExcecutionRequest`][gavicore.util.request.ExecutionRequest] - used to
+* [class `ProcessRegistry`][procodile.ProcessRegistry] - registers Python
+  workflows. Looking up an ID returns a Gavicore
+  [`ProcessDescription`][gavicore.models.core.ProcessDescription] with the main
+  step's inputs and the terminal step's outputs. Use `get_workflow(id)` to
+  access the Python workflow.
+* [class `Job`][procodile.Job] - validates an execution request against a
+  workflow and runs it with a job context.
+* [class `ExecutionRequest`][gavicore.util.request.ExecutionRequest] - used to
   programmatically execute your processes from Python code, for example in
   a unit test or in a custom application.
 * [class `JobContext`][procodile.JobContext] - used inside your process
   implementations to report progress or check for client-side cancellation.
 * [function `new_cli()`][procodile.cli.new_cli] - creates a CLI for the
   processes in the registry.
+
+For a registered process, use the description to inspect its interface. Pass
+the workflow and a `ProcessRequest` to `Job.create` to execute it locally.
+
+```python
+from gavicore.models.core import ProcessRequest
+from procodile import Job
+
+description = registry["my_workflow"]
+workflow = registry.get_workflow("my_workflow")
+job = Job.create(workflow, ProcessRequest(inputs={"path": "input.tif"}))
+results = job.run()
+```
 
 ## Development Recipe
 

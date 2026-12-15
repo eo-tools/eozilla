@@ -24,7 +24,7 @@ from gavicore.models.core import (
     ProcessRequest,
 )
 from gavicore.util.testing import set_env, set_env_cm
-from procodile import Job, Process
+from procodile import Job, ProcessRegistry
 from wraptile.exceptions import ServiceException
 from wraptile.main import app
 from wraptile.provider import ServiceProvider, get_service
@@ -34,8 +34,10 @@ from wraptile.services.local.local_service import _run_imported_job
 
 class LocalServiceSetupTest(TestCase):
     def setUp(self):
-        service = LocalService(title="OGC API - Processes - Test Service")
-        registry = service.process_registry
+        registry = ProcessRegistry()
+        service = LocalService(
+            title="OGC API - Processes - Test Service", process_registry=registry
+        )
 
         @registry.main(id="foo", version="1.0.1")
         def foo(x: bool, y: int) -> float:
@@ -56,18 +58,12 @@ class LocalServiceSetupTest(TestCase):
     def test_server_setup_ok(self):
         service = self.service
 
-        foo_entry = service.process_registry.get("foo")
-        self.assertIsInstance(foo_entry, Process)
-        self.assertTrue(callable(foo_entry.function))
-        foo_process = foo_entry.description
+        foo_process = service.process_registry["foo"]
         self.assertIsInstance(foo_process, ProcessDescription)
         self.assertEqual("foo", foo_process.id)
         self.assertEqual("1.0.1", foo_process.version)
 
-        bar_entry = service.process_registry.get("bar")
-        self.assertIsInstance(bar_entry, Process)
-        self.assertTrue(callable(bar_entry.function))
-        bar_process = bar_entry.description
+        bar_process = service.process_registry["bar"]
         self.assertIsInstance(bar_process, ProcessDescription)
         self.assertEqual("bar", bar_process.id)
         self.assertEqual("1.4.2", bar_process.version)
@@ -311,9 +307,8 @@ class LocalServiceTest(IsolatedAsyncioTestCase):
         )
 
     def test_update_job_from_cancelled_future_marks_job_dismissed(self):
-        process = self.service.process_registry.get("primes_between")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs={"max_val": 20}), job_id="job")
+        workflow = self.service.process_registry.get_workflow("primes_between")
+        job = Job.create(workflow, ProcessRequest(inputs={"max_val": 20}), job_id="job")
         future: Future = Future()
         future.cancel()
         self.service.jobs[job.job_info.jobID] = job
@@ -327,9 +322,8 @@ class LocalServiceTest(IsolatedAsyncioTestCase):
         self.assertEqual(JobStatus.dismissed, job.job_info.status)
 
     def test_update_job_from_failed_future_marks_job_failed(self):
-        process = self.service.process_registry.get("primes_between")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs={"max_val": 20}), job_id="job")
+        workflow = self.service.process_registry.get_workflow("primes_between")
+        job = Job.create(workflow, ProcessRequest(inputs={"max_val": 20}), job_id="job")
         future: Future = Future()
         future.set_exception(RuntimeError("boom"))
         self.service.jobs[job.job_info.jobID] = job
@@ -343,18 +337,25 @@ class LocalServiceTest(IsolatedAsyncioTestCase):
         self.assertEqual(JobStatus.failed, job.job_info.status)
         self.assertEqual("boom", job.job_info.message)
 
-    def test_get_missing_process_fails(self):
-        with pytest.raises(ServiceException, match="Process 'missing' does not exist"):
-            self.service._get_process("missing")
+    async def test_get_missing_process_fails(self):
+        with pytest.raises(
+            ServiceException, match="404: Process 'missing' does not exist"
+        ):
+            await self.service.get_process("missing")
+
+    async def test_execute_missing_process_fails(self):
+        with pytest.raises(
+            ServiceException, match="404: Process 'missing' does not exist"
+        ):
+            await self.service.execute_process("missing", ProcessRequest())
 
     def test_get_missing_job_fails(self):
         with pytest.raises(ServiceException, match="Job 'missing' does not exist"):
             self.service._get_job("missing", forbidden_status_codes={})
 
     def test_get_forbidden_job_status_fails(self):
-        process = self.service.process_registry.get("primes_between")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs={"max_val": 20}), job_id="job")
+        workflow = self.service.process_registry.get_workflow("primes_between")
+        job = Job.create(workflow, ProcessRequest(inputs={"max_val": 20}), job_id="job")
         self.service.jobs[job.job_info.jobID] = job
         with pytest.raises(ServiceException, match="Job 'job' has not started yet"):
             self.service._get_job(
@@ -379,8 +380,8 @@ class LocalServiceTest(IsolatedAsyncioTestCase):
             job_results.model_dump(mode="python"),
         )
 
-    def test_run_imported_job_fails_for_missing_process(self):
-        with pytest.raises(RuntimeError, match="Process 'missing' does not exist"):
+    def test_run_imported_job_fails_for_missing_workflow(self):
+        with pytest.raises(RuntimeError, match="Workflow 'missing' does not exist"):
             _run_imported_job(
                 "wraptile.services.local.testing:service",
                 "missing",

@@ -3,28 +3,22 @@
 #  https://opensource.org/license/apache-2-0.
 
 from abc import ABC, abstractmethod
-from typing import Generic, ParamSpec
+from typing import Generic, ParamSpec, TypeVar
 
-from procodile import ProcessRegistry
-
+S = TypeVar("S")
 P = ParamSpec("P")
 
 
-class Generator(ABC, Generic[P]):
-    """Generate artifacts from a process registry and generator-specific options."""
-
-    # noinspection PyMethodMayBeStatic
-    def resolve_registry(self, reference: str) -> ProcessRegistry:
-        """Resolve a CLI registry reference before generation.
-
-        Override this method to accept custom references. Raise `ValueError` or
-        `TypeError` when the supplied reference cannot be resolved.
-        """
-        return ProcessRegistry.resolve_reference(reference)
+class Generator(ABC, Generic[S, P]):
+    """Generate artifacts from a generator-specific source and options."""
 
     @abstractmethod
-    def generate(
-        self, registry: ProcessRegistry, /, *args: P.args, **kwargs: P.kwargs
-    ) -> None:
-        """Generate artifacts from an already resolved registry."""
+    def resolve_source(self, reference: str) -> S:
+        """Resolve the CLI reference to the source passed to `generate`.
 
+        Raise `ValueError` or `TypeError` when the reference cannot be resolved.
+        """
+
+    @abstractmethod
+    def generate(self, source: S, /, *args: P.args, **kwargs: P.kwargs) -> None:
+        """Generate artifacts from the resolved source."""

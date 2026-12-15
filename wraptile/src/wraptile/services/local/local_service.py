@@ -22,7 +22,7 @@ from gavicore.models.core import (
     ProcessSummary,
 )
 from gavicore.service.errors import ErrorTypeId
-from procodile import Job, Process, ProcessRegistry
+from procodile import Job, ProcessRegistry
 from wraptile.exceptions import ServiceException
 from wraptile.services.base import ServiceBase
 
@@ -37,7 +37,9 @@ class LocalService(ServiceBase):
         super().__init__(title=title, description=description)
         self.executor: Optional[ThreadPoolExecutor | ProcessPoolExecutor] = None
 
-        self.process_registry = process_registry or ProcessRegistry()
+        self.process_registry = (
+            process_registry if process_registry is not None else ProcessRegistry()
+        )
         self.jobs: dict[str, Job] = {}
         self.job_results: dict[str, JobResults | None] = {}
         self.job_uses_processes: dict[str, bool] = {}
@@ -76,27 +78,33 @@ class LocalService(ServiceBase):
         return ProcessList(
             processes=[
                 ProcessSummary(
-                    **p.description.model_dump(
+                    **description.model_dump(
                         mode="python",
                         exclude={"inputs", "outputs"},
                     )
                 )
-                for p in self.process_registry.values()
+                for description in self.process_registry.values()
             ],
             links=[self.get_self_link(request, "get_processes")],
         )
 
     async def get_process(self, process_id: str, **kwargs) -> ProcessDescription:
-        process = self._get_process(process_id)
-        return process.description
+        try:
+            return self.process_registry[process_id]
+        except KeyError as e:
+            raise _process_not_found(process_id) from e
 
     async def execute_process(
         self, process_id: str, process_request: ProcessRequest, **_kwargs
     ) -> JobInfo:
-        process = self._get_process(process_id)
+        try:
+            workflow = self.process_registry.get_workflow(process_id)
+        except KeyError as e:
+            raise _process_not_found(process_id) from e
+
         job_id = f"job_{len(self.jobs)}"
         try:
-            job = Job.create(process, process_request, job_id=job_id)
+            job = Job.create(workflow, process_request, job_id=job_id)
         except ValidationError as e:
             raise ServiceException(
                 400,
@@ -242,16 +250,6 @@ class LocalService(ServiceBase):
             return job_results
         return future_result
 
-    def _get_process(self, process_id: str) -> Process:
-        process = self.process_registry.get(process_id)
-        if process is None:
-            raise ServiceException(
-                404,
-                detail=f"Process {process_id!r} does not exist",
-                type_id="no-such-process",
-            )
-        return process
-
     def _get_job(
         self, job_id: str, forbidden_status_codes: dict[JobStatus, str]
     ) -> Job:
@@ -274,6 +272,14 @@ class LocalService(ServiceBase):
         return job
 
 
+def _process_not_found(process_id: str) -> ServiceException:
+    return ServiceException(
+        404,
+        detail=f"Process {process_id!r} does not exist",
+        type_id="no-such-process",
+    )
+
+
 def _run_imported_job(
     service_ref: str,
     process_id: str,
@@ -281,9 +287,10 @@ def _run_imported_job(
     job_id: str,
 ) -> tuple[JobInfo, JobResults | None]:
     service = LocalService.resolve_reference(service_ref)
-    process = service.process_registry.get(process_id)
-    if process is None:
-        raise RuntimeError(f"Process {process_id!r} does not exist")
-    job = Job.create(process, process_request, job_id=job_id)
+    try:
+        workflow = service.process_registry.get_workflow(process_id)
+    except KeyError as e:
+        raise RuntimeError(f"Workflow {process_id!r} does not exist") from e
+    job = Job.create(workflow, process_request, job_id=job_id)
     job_results = job.run()
     return job.job_info, job_results

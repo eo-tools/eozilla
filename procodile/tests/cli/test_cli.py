@@ -113,8 +113,8 @@ class CliTestMixin:
         result = self.invoke_cli("execute-process", "f5")
         self.assertEqual(1, result.exit_code, msg=self.get_result_msg(result))
         self.assertTrue(
-            "Process 'f5' not found." in result.output
-            or "Process 'f5' not found." in result.stderr
+            "Workflow 'f5' not found." in result.output
+            or "Workflow 'f5' not found." in result.stderr
         )
 
     def test_list_processes(self):

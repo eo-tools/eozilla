@@ -14,8 +14,8 @@ from procodile import (
     Job,
     JobCancelledException,
     JobContext,
-    Process,
     ProcessRegistry,
+    Workflow,
 )
 from procodile.job import NullJobContext
 
@@ -71,7 +71,7 @@ def fn_exc(path: str) -> str:
 class JobTest(TestCase):
     def test_ctor(self):
         job = Job.create(
-            process=Process.create(fn_success, id="fn_success"),
+            workflow=Workflow(fn_success, workflow_id="fn_success"),
             job_id="job_27",
             request=ProcessRequest(inputs={"x": True, "y": 2}),
         )
@@ -82,7 +82,7 @@ class JobTest(TestCase):
 
     def test_context(self):
         job = Job.create(
-            process=Process.create(fn_success, id="fn_success"),
+            workflow=Workflow(fn_success, workflow_id="fn_success"),
             job_id="job_27",
             request=ProcessRequest(inputs={"x": False, "y": 2}),
         )
@@ -107,7 +107,7 @@ class JobTest(TestCase):
 
     def test_run_success(self):
         job = Job.create(
-            process=Process.create(fn_success, id="fn_success"),
+            workflow=Workflow(fn_success, workflow_id="fn_success"),
             job_id="job_41",
             request=ProcessRequest(inputs={"x": 3, "y": 9}),
         )
@@ -120,8 +120,8 @@ class JobTest(TestCase):
 
     def test_run_success_with_defaults(self):
         job = Job.create(
-            process=Process.create(
-                fn_success_with_defaults, id="fn_success_with_defaults"
+            workflow=Workflow(
+                fn_success_with_defaults, workflow_id="fn_success_with_defaults"
             ),
             job_id="job_652",
             request=ProcessRequest(inputs={"y": 13}),
@@ -135,7 +135,7 @@ class JobTest(TestCase):
 
     def test_run_success_body_ctx_report(self):
         job = Job.create(
-            process=Process.create(fn_success_body_ctx, id="fn_success_body_ctx"),
+            workflow=Workflow(fn_success_body_ctx, workflow_id="fn_success_body_ctx"),
             job_id="job_41",
             request=ProcessRequest(inputs={"path": "outputs"}),
         )
@@ -150,7 +150,7 @@ class JobTest(TestCase):
 
     def test_run_success_arg_ctx_report(self):
         job = Job.create(
-            process=Process.create(fn_success_arg_ctx, id="fn_success_arg_ctx"),
+            workflow=Workflow(fn_success_arg_ctx, workflow_id="fn_success_arg_ctx"),
             job_id="job_42",
             request=ProcessRequest(inputs={"path": "outputs"}),
         )
@@ -165,8 +165,10 @@ class JobTest(TestCase):
 
     def test_run_success_input_args(self):
         job = Job.create(
-            process=Process.create(
-                fn_success_inputs_arg, id="fn_success_inputs_arg", inputs_arg=True
+            workflow=Workflow(
+                fn_success_inputs_arg,
+                workflow_id="fn_success_inputs_arg",
+                inputs_arg=True,
             ),
             job_id="job_42",
             request=ProcessRequest(inputs={"p1": True, "p2": 0.5, "p3": "abc"}),
@@ -180,7 +182,7 @@ class JobTest(TestCase):
 
     def test_run_exc(self):
         job = Job.create(
-            process=Process.create(fn_exc, id="fn_exc"),
+            workflow=Workflow(fn_exc, workflow_id="fn_exc"),
             job_id="job_41",
             request=ProcessRequest(inputs={"path": "outputs"}),
         )
@@ -190,7 +192,7 @@ class JobTest(TestCase):
 
     def test_run_failed(self):
         job = Job.create(
-            process=Process.create(fn_cancel_exc, id="fn_cancel_exc"),
+            workflow=Workflow(fn_cancel_exc, workflow_id="fn_cancel_exc"),
             job_id="job_41",
             request=ProcessRequest(inputs={"path": "outputs"}),
         )
@@ -200,7 +202,7 @@ class JobTest(TestCase):
 
     def test_run_success_report_with_subscriber(self):
         job = Job.create(
-            process=Process.create(fn_success_body_ctx, id="fn_success_report"),
+            workflow=Workflow(fn_success_body_ctx, workflow_id="fn_success_report"),
             job_id="job_3092",
             request=ProcessRequest(
                 inputs={"path": "outputs"},
@@ -219,7 +221,7 @@ class JobTest(TestCase):
 
     def test_run_exc_with_subscriber(self):
         job = Job.create(
-            process=Process.create(fn_exc, id="fn_exc"),
+            workflow=Workflow(fn_exc, workflow_id="fn_exc"),
             job_id="job_3092",
             request=ProcessRequest(
                 inputs={"path": "outputs"},
@@ -259,10 +261,10 @@ class JobTest(TestCase):
         def second_step(id: str) -> str:
             return id * 2
 
-        process = registry.get("first_step")
+        workflow = registry.get_workflow("first_step")
 
         job = Job.create(
-            process=process,
+            workflow=workflow,
             job_id="job_wf_01",
             request=ProcessRequest(inputs={"id": "hello world-"}),
         )
@@ -296,10 +298,10 @@ class JobTest(TestCase):
         def first_step(id: str) -> str:
             return f"result-{id}"
 
-        process = registry.get("first_step")
+        workflow = registry.get_workflow("first_step")
 
         job = Job.create(
-            process=process,
+            workflow=workflow,
             job_id="job_wf_01",
             request=ProcessRequest(inputs={"id": "hello world-"}),
         )
@@ -322,7 +324,7 @@ class GetJobContextTest(TestCase):
 
     def test_valid(self):
         __job_context__ = Job(  # noqa: F841
-            process=Process.create(f1),
+            workflow=Workflow(f1, workflow_id="f1"),
             job_id="b",
             function_kwargs={"x": 4},
         )

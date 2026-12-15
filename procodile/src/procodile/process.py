@@ -22,16 +22,12 @@ from .schema import model_class_to_openapi_schema_dict
 @dataclass
 class Process:
     """
-    A process comprises a process description and executable code
-    in form of a Python function.
-
-    Instances of this class are be managed by the
-    [ProcessRegistry][procodile.ProcessRegistry].
+    The Python function and metadata for a workflow step.
 
     Attributes:
         function: The user's Python function.
         signature: The signature of `function`.
-        job_ctx_arg: Names of `function` arguments of type `JobContext`.
+        job_ctx_arg: Name of the optional `JobContext` argument.
         model_class: Pydantic model class for the arguments of `function`.
         description: Process description modeled after
             [OGC API - Processes - Part 1: Core](https://docs.ogc.org/is/18-062r2/18-062r2.html#toc37).

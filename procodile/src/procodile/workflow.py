@@ -6,6 +6,8 @@ import inspect
 from collections import defaultdict, deque
 from typing import Annotated, Any, Callable, Literal, TypedDict, get_args, get_origin
 
+from gavicore.models.core import ProcessDescription
+
 from .artifacts import ArtifactStore, ExecutionContext, NullArtifactStore
 from .process import Process
 
@@ -259,6 +261,24 @@ class Workflow:
         return self.run(**kwargs)
 
     @property
+    def main_step(self) -> Process:
+        """Return the Python binding for the main step."""
+        return next(iter(self.registry.main.values()))
+
+    @property
+    def description(self) -> ProcessDescription:
+        """Return a copy of the public description with the terminal step's outputs."""
+        main_description = self.main_step.description
+        outputs = main_description.outputs
+        if self.registry.steps:
+            order, _ = self.execution_order
+            # The terminal user step immediately precedes the synthetic final step.
+            outputs = self.registry.steps[order[-2]]["step"].description.outputs
+        return main_description.model_copy(
+            update={"id": self.id, "outputs": outputs}
+        ).model_copy(deep=True)
+
+    @property
     def execution_order(
         self,
     ) -> tuple[list[str], defaultdict[str, set[str]]]:
@@ -291,7 +311,7 @@ class Workflow:
         lines.append("}")
         return "\n".join(lines)
 
-    def run(self, **function_kwargs):
+    def run(self, **function_kwargs) -> dict[str, Any]:
         """
         Execute the workflow.
 
@@ -318,8 +338,8 @@ class Workflow:
 
         order, graph = self.execution_order
         # Run Main first
-        main_id = next(iter(self.registry.main))
-        main = self.registry.main[main_id]
+        main = self.main_step
+        main_id = main.description.id
 
         main_result = main.function(**function_kwargs)
 

@@ -10,7 +10,6 @@ from procodile import (
     ExecutionContext,
     FromMain,
     FromStep,
-    Process,
     ProcessRegistry,
     WorkflowStepRegistry,
 )
@@ -287,41 +286,6 @@ class TestWorkflowEndToEnd(unittest.TestCase):
 
         outputs = main(a=2, b=3)
         self.assertEqual(outputs["final"], 11)
-
-    def test_workflow__as_process_cache(self):
-        @self.registry.main(
-            id="main",
-            outputs={"out": None},
-        )
-        def main(a: int, b: int) -> int:
-            return a + b
-
-        @main.step(
-            id="step1",
-            outputs={"double": None},
-        )
-        def step1(
-            x: Annotated[int, FromMain("out")],
-            factor: int = 2,  # DEFAULT ARG
-        ) -> int:
-            return x * factor
-
-        @main.step(
-            id="step2",
-            outputs={"final": None},
-        )
-        def step2(y: Annotated[int, FromStep("step1", "double")]) -> int:
-            return y + 1
-
-        self.registry._as_process.cache_clear()
-
-        process = self.registry._as_process(main)
-
-        self.assertIsInstance(process, Process)
-
-        process2 = self.registry._as_process(main)
-
-        assert process is process2
 
     def test_workflow_with_decorators_without_callables(self):
         @self.registry.main

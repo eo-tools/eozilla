@@ -1,41 +1,26 @@
 #  Copyright (c) 2025-2026 by the Eozilla team and contributors
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
-import functools
 from collections.abc import Mapping
-from copy import deepcopy
+from types import MappingProxyType
 from typing import Callable, Optional
 
 from pydantic.fields import FieldInfo
 
-from gavicore.models.core import InputDescription, OutputDescription
+from gavicore.models.core import InputDescription, OutputDescription, ProcessDescription
 from gavicore.util.dynimp import import_value, load_extension
 
-from .process import Process
 from .workflow import Workflow
 
 _ENTRY_POINT_GROUP = "eozilla.procodile.process_registries"
 
 
-class ProcessRegistry(Mapping[str, Process]):
-    """
-    A registry for processes.
+class ProcessRegistry(Mapping[str, ProcessDescription]):
+    """Register Python workflows and expose their public process descriptions.
 
-    Processes are Python functions with extra metadata and can be extended
-    to create `workflows` using `steps` decorator.
-
-    A Workflow consists of one or more Python functions with metadata,
-    designed to execute sequentially by resolving dependencies and
-    passing outputs to downstream steps.
-
-    This class provides a read-only mapping from unique identifiers to
-    facade-like [Process][procodile.process.Process] instances. While the
-    user interacts with these processes, the registry internally
-    manages full [Workflow][procodile.workflow.Workflow] instances.
-
-    The internal Workflow objects hold the source-of-truth metadata required
-    for dependency resolution and execution, while the exposed Process
-    objects serve as the public interface for client interaction.
+    The read-only mapping returns a fresh description for each lookup.
+    Use [get_workflow()][procodile.ProcessRegistry.get_workflow] to access
+    the Python workflow for execution or generation.
     """
 
     def __init__(self):
@@ -43,39 +28,14 @@ class ProcessRegistry(Mapping[str, Process]):
 
     # --- Overriding Mapping interface ---
 
-    def __getitem__(self, workflow_id: str) -> Process:
-        return self._as_process(self._workflows[workflow_id])
+    def __getitem__(self, workflow_id: str) -> ProcessDescription:
+        return self.get_workflow(workflow_id).description
 
     def __iter__(self):
         return iter(self._workflows)
 
     def __len__(self) -> int:
         return len(self._workflows)
-
-    @staticmethod
-    @functools.lru_cache
-    def _as_process(workflow: Workflow) -> Process:
-        """This is the facade process object that is returned when the client wants
-        to see what processes are available and is also used to run the actual
-        workflow."""
-
-        main = next(iter(workflow.registry.main.values()))
-
-        projected: Process = deepcopy(main)
-
-        # Steps exist -> last step defines outputs
-        if workflow.registry.steps:
-            order, _ = workflow.execution_order
-            last_step_id = order[-2]  # because the step before that is the actual
-            # user defined last step.
-            last_step = workflow.registry.steps[last_step_id]["step"]
-            projected.description.outputs = last_step.description.outputs
-
-        # Update the function of the Process exposed to be `workflow.run` so
-        # that it executes the main and the steps after that in order.
-        projected.function = workflow.run
-
-        return projected
 
     # --- Public API ---
 
@@ -182,10 +142,10 @@ class ProcessRegistry(Mapping[str, Process]):
     # alias for main, when users need to define just process without any steps
     process = main
 
-    # --- Internal API ---
-
     def get_workflow(self, workflow_id: str) -> Workflow:
+        """Return the Python workflow for an ID, or raise `KeyError`."""
         return self._workflows[workflow_id]
 
-    def workflows(self) -> dict[str, Workflow]:
-        return self._workflows
+    def workflows(self) -> Mapping[str, Workflow]:
+        """Return a read-only view of the registered Python workflows."""
+        return MappingProxyType(self._workflows)

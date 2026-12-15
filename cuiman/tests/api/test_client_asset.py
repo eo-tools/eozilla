@@ -560,8 +560,8 @@ def test_demo_metadata_to_exact_asset(client, tmp_path, monkeypatch, process_id)
     directory = tmp_path / "products"
     monkeypatch.setenv("EOZILLA_TESTING_STAC_DIR", str(directory))
     monkeypatch.setenv("EOZILLA_TESTING_STAC_URL", "https://metadata.test/testing-stac")
-    process = service.process_registry.get(process_id)
-    results = Job.create(process, ProcessRequest(inputs={"item_count": 2})).run()
+    workflow = service.process_registry.get_workflow(process_id)
+    results = Job.create(workflow, ProcessRequest(inputs={"item_count": 2})).run()
     original = deepcopy(results.model_dump(mode="json"))
 
     def handle(request):

@@ -19,10 +19,10 @@ def test_demo_job_opening_with_both_clients(
 ):
     monkeypatch.setenv("EOZILLA_TESTING_STAC_DIR", str(tmp_path))
     monkeypatch.setenv("EOZILLA_TESTING_STAC_URL", "https://metadata.test/testing-stac")
-    process = service.process_registry.get(
-        "create_inline_stac" if inline else "create_linked_stac"
-    )
-    job = Job.create(process, ProcessRequest(inputs={"item_count": 2}))
+    process_id = "create_inline_stac" if inline else "create_linked_stac"
+    description = service.process_registry[process_id]
+    workflow = service.process_registry.get_workflow(process_id)
+    job = Job.create(workflow, ProcessRequest(inputs={"item_count": 2}))
     results = job.run()
     original = results.model_dump(mode="json")
     metadata_reads = []
@@ -51,7 +51,7 @@ def test_demo_job_opening_with_both_clients(
                 200,
                 json={
                     "jobID": "demo",
-                    "processID": process.description.id,
+                    "processID": description.id,
                     "status": "successful",
                 },
             )
@@ -64,9 +64,9 @@ def test_demo_job_opening_with_both_clients(
                     "GET", "https://process.test/effective/results.json"
                 ),
             )
-        if request.url.path == f"/processes/{process.description.id}":
+        if request.url.path == f"/processes/{description.id}":
             return httpx2.Response(
-                200, json=process.description.model_dump(mode="json", by_alias=True)
+                200, json=description.model_dump(mode="json", by_alias=True)
             )
         raise AssertionError(str(request.url))
 

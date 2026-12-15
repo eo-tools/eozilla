@@ -16,7 +16,7 @@ from gavicore.models.core import (
     ProcessList,
     ProcessRequest,
 )
-from procodile import Job, Process
+from procodile import Job
 from wraptile.services.local.testing import SceneSpec
 from wraptile.services.local.testing import service as testing_service
 
@@ -26,17 +26,15 @@ class TestingFunctionsTest(TestCase):
         self.registry = testing_service.process_registry
 
     def test_run_sleep_a_while(self):
-        process = self.registry.get("sleep_a_while")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs={"duration": 0.05}))
+        workflow = self.registry.get_workflow("sleep_a_while")
+        job = Job.create(workflow, ProcessRequest(inputs={"duration": 0.05}))
         job_results = job.run()
         self.assertIsInstance(job_results, JobResults)
 
     def test_run_sleep_a_while_can_fail(self):
-        process = self.registry.get("sleep_a_while")
-        self.assertIsInstance(process, Process)
+        workflow = self.registry.get_workflow("sleep_a_while")
         job = Job.create(
-            process,
+            workflow,
             ProcessRequest(inputs={"duration": 0.0, "fail": True}),
         )
 
@@ -45,17 +43,15 @@ class TestingFunctionsTest(TestCase):
         self.assertEqual("Woke up too early", job.job_info.message)
 
     def test_run_primes_between(self):
-        process = self.registry.get("primes_between")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest())
+        workflow = self.registry.get_workflow("primes_between")
+        job = Job.create(workflow, ProcessRequest())
         job_results = job.run()
         self.assertIsInstance(job_results, JobResults)
 
     def test_run_primes_between_rejects_invalid_range(self):
-        process = self.registry.get("primes_between")
-        self.assertIsInstance(process, Process)
+        workflow = self.registry.get_workflow("primes_between")
         job = Job.create(
-            process,
+            workflow,
             ProcessRequest(inputs={"min_val": 10, "max_val": 10}),
         )
 
@@ -67,10 +63,9 @@ class TestingFunctionsTest(TestCase):
         )
 
     def test_run_return_base_model(self):
-        process = self.registry.get("return_base_model")
-        self.assertIsInstance(process, Process)
+        workflow = self.registry.get_workflow("return_base_model")
         job = Job.create(
-            process,
+            workflow,
             ProcessRequest(inputs={"scene_spec": SceneSpec(threshold=0.2, factor=2)}),
         )
         job_results = job.run()
@@ -87,9 +82,8 @@ class TestingFunctionsTest(TestCase):
             "output_path": None,
         }
 
-        process = self.registry.get("simulate_scene")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs=inputs))
+        workflow = self.registry.get_workflow("simulate_scene")
+        job = Job.create(workflow, ProcessRequest(inputs=inputs))
         job_results = job.run()
         self.assertIsInstance(job_results, JobResults)
         json_dict = job_results.model_dump(mode="json")
@@ -123,9 +117,8 @@ class TestingFunctionsTest(TestCase):
                 "output_path": output_path,
             }
 
-            process = self.registry.get("simulate_scene")
-            self.assertIsInstance(process, Process)
-            job = Job.create(process, ProcessRequest(inputs=inputs))
+            workflow = self.registry.get_workflow("simulate_scene")
+            job = Job.create(workflow, ProcessRequest(inputs=inputs))
             job_results = job.run()
 
             self.assertIsInstance(job_results, JobResults)
@@ -134,10 +127,9 @@ class TestingFunctionsTest(TestCase):
             self.assertTrue(link.href.endswith("/datacube.zarr"))
 
     def test_run_processor(self):
-        process = self.registry.get("218")
-        self.assertIsInstance(process, Process)
+        workflow = self.registry.get_workflow("218")
         job = Job.create(
-            process,
+            workflow,
             ProcessRequest(
                 inputs={
                     "start_date": "2025-01-01",
@@ -174,9 +166,8 @@ class TestingWorkflowsTest(TestCase):
         self.registry = testing_service.process_registry
 
     def test_test_workflow(self):
-        process = self.registry.get("process_pipeline")
-        self.assertIsInstance(process, Process)
-        job = Job.create(process, ProcessRequest(inputs={"id": "hello"}))
+        workflow = self.registry.get_workflow("process_pipeline")
+        job = Job.create(workflow, ProcessRequest(inputs={"id": "hello"}))
         job_results = job.run()
         self.assertIsInstance(job_results, JobResults)
 

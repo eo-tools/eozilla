@@ -34,39 +34,43 @@ from typing import Annotated
 import typer
 
 from appligator import Generator
-from procodile import ProcessRegistry
+from gavicore.models.core import ProcessDescription
 
-registry = ProcessRegistry()
+catalog = {"example": ProcessDescription(id="example", version="1.0")}
 
 
-class ExampleGenerator(Generator[...]):
+class ExampleGenerator(Generator[dict[str, ProcessDescription], ...]):
     '''
-    Generate example output from a registry.
+    Generate example output from a catalog.
     Print one line containing the count and label.
     '''
 
+    def resolve_source(self, reference: str) -> dict[str, ProcessDescription]:
+        if reference == "example-catalog":
+            return catalog
+        raise ValueError(f"Unknown catalog: {reference}")
+
     def generate(
         self,
-        processes: ProcessRegistry,
+        descriptions: dict[str, ProcessDescription],
         /,
         label: str,
         *,
         count: Annotated[int, typer.Option(min=1)] = 1,
     ) -> None:
         '''Print the requested count and label.'''
-        assert processes is registry
+        assert descriptions is catalog
         typer.echo(f'Generated {count} {label}')
 
 
-class CustomGenerator(Generator[[]]):
-    def resolve_registry(self, reference: str) -> ProcessRegistry:
+class CustomGenerator(Generator[str, []]):
+    def resolve_source(self, reference: str) -> str:
         if reference == "custom-reference":
-            return registry
-        raise ValueError(f"Unknown custom registry: {reference}")
+            return "custom input"
+        raise ValueError(f"Unknown custom source: {reference}")
 
-    def generate(self, processes: ProcessRegistry, /) -> None:
-        assert processes is registry
-        typer.echo("Used the custom registry")
+    def generate(self, source: str, /) -> None:
+        typer.echo(f"Used {source}")
 
 
 example = ExampleGenerator()
@@ -106,7 +110,7 @@ def test_generator_listing_and_typed_options():
     assert listing.exit_code == 0, listing.exception
     listing_text = Text.from_ansi(listing.output).plain
     assert any(
-        "example" in line and "Generate example output from a registry." in line
+        "example" in line and "Generate example output from a catalog." in line
         for line in listing_text.splitlines()
     )
     assert "Print one line" not in listing_text
@@ -117,7 +121,7 @@ def test_generator_listing_and_typed_options():
     help_result = runner.invoke(cli, ["generate", "example", "--help"])
     assert help_result.exit_code == 0, help_result.exception
     help_text = Text.from_ansi(help_result.output).plain
-    assert "Generate example output from a registry." in help_text
+    assert "Generate example output from a catalog." in help_text
     assert "Print one line containing the count and label." in " ".join(
         help_text.split()
     )
@@ -125,7 +129,7 @@ def test_generator_listing_and_typed_options():
     assert "--count" in help_text
     assert "--dags-folder" not in help_text
 
-    args = ["generate", "example", "test_appligator_generator:registry", "files"]
+    args = ["generate", "example", "example-catalog", "files"]
     result = runner.invoke(cli, [*args, "--count", "2"])
     assert result.exit_code == 0, result.exception
     assert result.output == "Generated 2 files\n"
@@ -142,16 +146,17 @@ def test_airflow_help_uses_generator_description():
 
 
 @pytest.mark.usefixtures("installed_generator")
-def test_generator_overrides_registry_resolution():
+def test_generator_resolves_its_own_source():
     with patch.object(ProcessRegistry, "resolve_reference", side_effect=AssertionError):
         result = runner.invoke(cli, ["generate", "custom", "custom-reference"])
         assert result.exit_code == 0, result.exception
-        assert result.output == "Used the custom registry\n"
+        assert result.output == "Used custom input\n"
 
         invalid = runner.invoke(cli, ["generate", "custom", "unknown"])
-    assert invalid.exit_code == 2
-    assert "Unknown custom registry: unknown" in invalid.output
-    assert "Used the custom registry" not in invalid.output
+        assert invalid.exit_code == 2
+        assert "SOURCE_REFERENCE" in invalid.output
+        assert "Unknown custom source: unknown" in invalid.output
+        assert "Used custom input" not in invalid.output
 
 
 @pytest.mark.usefixtures("installed_generator")
@@ -235,13 +240,17 @@ def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatc
     module = "test_procodile_registry_plugin"
     name = "test_plugin_processes"
     (tmp_path / f"{module}.py").write_text(
-        "from procodile import ProcessRegistry\n"
+        "from procodile import FromMain, ProcessRegistry\n"
         "\n"
         "registry = ProcessRegistry()\n"
         "\n"
         "@registry.process(id='plugin_process')\n"
         "def plugin_process(value: int) -> int:\n"
-        "    return value * 2\n",
+        "    return value * 2\n"
+        "\n"
+        "@plugin_process.step(id='finish', inputs={'value': FromMain('return_value')})\n"
+        "def finish(value: int) -> int:\n"
+        "    return value + 1\n",
         encoding="utf-8",
     )
     dist_info = tmp_path / f"{module}-1.0.dist-info"
@@ -277,7 +286,13 @@ def test_installed_registry_is_available_in_both_clis(tmp_path: Path, monkeypatc
         cli, ["generate", "airflow", name, "--dags-folder", str(selected_folder)]
     )
     assert result.exit_code == 0, result.exception
-    assert (selected_folder / "plugin_process.py").is_file()
+    dag_file = selected_folder / "plugin_process.py"
+    dag_source = dag_file.read_text(encoding="utf-8")
+    compile(dag_source, str(dag_file), "exec")
+    assert f'"func_module": "{module}"' in dag_source
+    assert '"func_qualname": "plugin_process"' in dag_source
+    assert '"func_qualname": "finish"' in dag_source
+    assert 'tasks["plugin_process"] >> tasks["finish"]' in dag_source
 
 
 class CliTest(TestCase):
@@ -300,9 +315,10 @@ class CliTest(TestCase):
         self.assertEqual(0, result.exit_code)
         self.assertEqual(__version__ + "\n", result.output)
 
-    def test_missing_process_registry_spec(self):
+    def test_missing_source_reference(self):
         result = runner.invoke(cli, [])
         self.assertEqual(1, result.exit_code)
+        self.assertIn("missing source reference", result.output)
 
     def test_run(self):
         with patch(

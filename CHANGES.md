@@ -13,10 +13,15 @@
   - **Procodile** and **Appligator** discover used process registries through 
     `eozilla.procodile.process_registries`. (#271)
   - **Appligator** discovers generators through `eozilla.appligator.generators`.
-    Entry points export `appligator.Generator` instances that receive a resolved
-    process registry and can override registry resolution. Airflow is available
+    Entry points export `appligator.Generator` instances that resolve and receive
+    their own source. Airflow is available
     under `appligator generate airflow`. Registry-first invocations still select
     Airflow. (#269)
+
+- **Procodile** registry lookup returns process descriptions. Local execution
+  in Procodile and **Wraptile** creates jobs from Python workflows.
+  **Appligator** generators declare the source they accept. The Airflow
+  generator resolves a Procodile registry to its workflows. (#278)
 
 - The **Cuiman** client's opener API has been revised. (#243)
   The changes are  

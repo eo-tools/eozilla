@@ -28,7 +28,7 @@ _ROOT_ARGUMENTS = {
 }
 
 
-def _load_generator(name: str) -> Generator[...]:
+def _load_generator(name: str) -> Generator[Any, ...]:
     # The loader checks the exported instance against this abstract class.
     return load_extension(
         _GENERATOR_GROUP,
@@ -38,36 +38,34 @@ def _load_generator(name: str) -> Generator[...]:
     )
 
 
-def _generator_callback(generator: Generator[...]) -> Callable[..., None]:
+def _generator_callback(generator: Generator[Any, ...]) -> Callable[..., None]:
     generate = generator.generate
 
     def callback(
-        process_registry_spec: Annotated[
+        source_reference: Annotated[
             str | None,
             typer.Argument(
                 default_factory=lambda: None,
-                help="Installed process registry name or a direct reference such as "
-                "'my_package.processes:registry'.",
+                help="Source reference understood by the selected generator.",
                 show_default=False,
             ),
         ],
         **options: Any,
     ) -> None:
-        if not process_registry_spec:
-            typer.echo("Error: missing process registry specification.")
+        if not source_reference:
+            typer.echo("Error: missing source reference.")
             raise typer.Exit(1)
 
         try:
-            registry = generator.resolve_registry(process_registry_spec)
+            source = generator.resolve_source(source_reference)
         except (ValueError, TypeError) as error:
             raise typer.BadParameter(
-                str(error), param_hint="PROCESS_REGISTRY_SPEC"
+                str(error), param_hint="SOURCE_REFERENCE"
             ) from error
 
-        generate(registry, **options)
+        generate(source, **options)
 
-    # Typer reads the callback signature to build arguments and options. Replace
-    # the injected registry with the CLI reference and retain the other parameters.
+    # Typer sees the CLI reference and the generator's other arguments and options.
     cli_reference, _ = signature(callback).parameters.values()
     generate_signature = signature(generate, eval_str=True)
     _, *generator_parameters = generate_signature.parameters.values()

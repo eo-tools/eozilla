@@ -3,6 +3,7 @@
 #  https://opensource.org/license/apache-2-0.
 import unittest
 
+from gavicore.models.core import ProcessDescription
 from procodile import (
     FromMain,
     Process,
@@ -41,33 +42,34 @@ class TestProcessRegistry(unittest.TestCase):
         self.assertIn("first_step", self.registry)
         self.assertNotIn("missing", self.registry)
 
-    def test_getitem_returns_process(self):
-        proc = self.registry["first_step"]
+    def test_getitem_returns_workflow_description(self):
+        description = self.registry["first_step"]
 
-        self.assertIsInstance(proc, Process)
-        self.assertEqual(proc.description.id, "first_step")
+        self.assertIsInstance(description, ProcessDescription)
+        self.assertEqual(description.id, "first_step")
+        self.assertEqual(set(description.inputs or {}), {"id"})
+        self.assertEqual(set(description.outputs or {}), {"return_value"})
 
     def test_get_method(self):
         proc = self.registry.get("first_step")
         missing = self.registry.get("missing")
 
-        self.assertIsInstance(proc, Process)
+        self.assertIsInstance(proc, ProcessDescription)
         self.assertIsNone(missing)
 
     def test_get_workflows(self):
         wfs = self.registry.workflows()
 
-        self.assertIsInstance(wfs, dict)
-        self.assertEqual(next(iter(wfs.keys())), "first_step")
-        self.assertIsInstance(next(iter(wfs.values())).registry, WorkflowStepRegistry)
-        self.assertIsInstance(
-            next(iter(wfs.values())).registry.main["first_step"], Process
-        )
-        self.assertIsInstance(
-            next(iter(wfs.values())).registry.steps["second_step"]["step"], Process
-        )
+        self.assertEqual(list(wfs), ["first_step"])
+        workflow = wfs["first_step"]
+        self.assertIs(workflow, self.registry.get_workflow("first_step"))
+        with self.assertRaises(TypeError):
+            wfs["other"] = workflow
+        self.assertIsInstance(workflow.registry, WorkflowStepRegistry)
+        self.assertIsInstance(workflow.registry.main["first_step"], Process)
+        self.assertIsInstance(workflow.registry.steps["second_step"]["step"], Process)
         self.assertEqual(
-            next(iter(wfs.values())).registry.steps["second_step"]["dependencies"],
+            workflow.registry.steps["second_step"]["dependencies"],
             {"id": {"output": "a", "type": "from_main"}},
         )
 
@@ -79,7 +81,7 @@ class TestProcessRegistry(unittest.TestCase):
         values = list(self.registry.values())
 
         self.assertEqual(len(values), 1)
-        self.assertIsInstance(values[0], Process)
+        self.assertIsInstance(values[0], ProcessDescription)
 
     def test_items_yield_id_and_process(self):
         items = list(self.registry.items())
@@ -88,7 +90,7 @@ class TestProcessRegistry(unittest.TestCase):
         workflow_id, proc = items[0]
 
         self.assertEqual(workflow_id, "first_step")
-        self.assertIsInstance(proc, Process)
+        self.assertIsInstance(proc, ProcessDescription)
 
     def test_get_workflow_returns_workflow(self):
         wf = self.registry.get_workflow("first_step")
@@ -103,20 +105,44 @@ class TestProcessRegistry(unittest.TestCase):
         def main(x: int) -> int:
             return x
 
-        proc = registry["main"]
+        self.assertEqual(registry["main"], main.main_step.description)
 
-        self.assertIsInstance(proc, Process)
-        self.assertEqual(proc.description.id, "main")
-        self.assertEqual(proc.function, main.run)
+    def test_description_reflects_late_step_registration(self):
+        registry = ProcessRegistry()
 
-    def test_registry_never_returns_workflow(self):
-        for value in self.registry.values():
-            self.assertNotIsInstance(value, Workflow)
-            self.assertIsInstance(value, Process)
+        @registry.main(id="pipeline", outputs={"initial": None})
+        def main(value: int) -> int:
+            return value
 
-        for _, value in self.registry.items():
-            self.assertNotIsInstance(value, Workflow)
-            self.assertIsInstance(value, Process)
+        before = registry["pipeline"]
+
+        @main.step(id="double", inputs={"value": FromMain(output="initial")})
+        def double(value: int) -> int:
+            return value * 2
+
+        self.assertEqual(set(before.outputs or {}), {"initial"})
+        self.assertEqual(set(registry["pipeline"].outputs or {}), {"return_value"})
+
+    def test_description_does_not_share_mutable_step_metadata(self):
+        description = self.registry["first_step"]
+        assert description.inputs is not None
+        assert description.outputs is not None
+        description.inputs["id"].title = "modified input"
+        description.outputs["return_value"].title = "modified output"
+
+        fresh = self.registry["first_step"]
+        assert fresh.inputs is not None
+        assert fresh.outputs is not None
+        self.assertNotEqual(fresh.inputs["id"].title, "modified input")
+        self.assertNotEqual(fresh.outputs["return_value"].title, "modified output")
+
+    def test_description_validates_step_dependencies(self):
+        @self.first_step.step(id="invalid", inputs={"value": FromMain("missing")})
+        def invalid(value: str) -> str:
+            return value
+
+        with self.assertRaisesRegex(ValueError, "missing"):
+            _ = self.registry["first_step"]
 
     def test_register(self):
         registry = ProcessRegistry()
@@ -127,31 +153,16 @@ class TestProcessRegistry(unittest.TestCase):
         # use as no-arg decorator
         registry.process(f1)
         self.assertEqual(1, len(registry))
-        p1 = list(registry.values())[0]
-        self.assertIsInstance(p1, Process)
-        self.assertIs(p1, registry.get(p1.description.id))
         self.assertEqual(["tests.test_process:f1"], list(registry.keys()))
 
         # use as decorator with args
         registry.process(id="f2")(f2)
         self.assertEqual(2, len(registry))
-        p1, p2 = registry.values()
-        self.assertIsInstance(p1, Process)
-        self.assertIsInstance(p2, Process)
-        self.assertIs(p1, registry.get(p1.description.id))
-        self.assertIs(p2, registry.get(p2.description.id))
         self.assertEqual(["tests.test_process:f1", "f2"], list(registry.keys()))
 
         # use as function
         registry.process(f3, id="my_fn3")
         self.assertEqual(3, len(registry))
-        p1, p2, p3 = registry.values()
-        self.assertIsInstance(p1, Process)
-        self.assertIsInstance(p2, Process)
-        self.assertIsInstance(p3, Process)
-        self.assertIs(p1, registry.get(p1.description.id))
-        self.assertIs(p2, registry.get(p2.description.id))
-        self.assertIs(p3, registry.get(p3.description.id))
         self.assertEqual(
             ["tests.test_process:f1", "f2", "my_fn3"], list(registry.keys())
         )
@@ -159,18 +170,9 @@ class TestProcessRegistry(unittest.TestCase):
         # use JobContext
         registry.process(f4, id="func4_with_job_ctx")
         self.assertEqual(4, len(registry))
-        p1, p2, p3, p4 = registry.values()
-        self.assertIsInstance(p1, Process)
-        self.assertIsInstance(p2, Process)
-        self.assertIsInstance(p3, Process)
-        self.assertIsInstance(p4, Process)
-        self.assertIs(p1, registry.get(p1.description.id))
-        self.assertIs(p2, registry.get(p2.description.id))
-        self.assertIs(p3, registry.get(p3.description.id))
-        self.assertIs(p4, registry.get(p4.description.id))
         self.assertEqual(
             ["tests.test_process:f1", "f2", "my_fn3", "func4_with_job_ctx"],
-            list(registry.keys()),
+            [description.id for description in registry.values()],
         )
 
         # use 2 JobContext

@@ -9,7 +9,7 @@ import uuid
 import warnings
 from abc import ABC, abstractmethod
 from concurrent.futures import Future
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import pydantic
 
@@ -22,8 +22,10 @@ from gavicore.models.core import (
     Subscriber,
 )
 
-from .process import Process
 from .reporter import CallbackReporter
+
+if TYPE_CHECKING:
+    from .workflow import Workflow
 
 
 class JobCancelledException(Exception):
@@ -110,10 +112,10 @@ class JobContext(ABC):
 
 class Job(JobContext):
     """
-    Represents an execution of a user function.
+    Represents an execution of a Python workflow.
 
     Args:
-        process: The process that created this job.
+        workflow: The Python workflow to execute.
         job_id: A job identifier.
         function_kwargs: The user function's keyword arguments.
             A keyword must be a valid Python identifier or a
@@ -125,15 +127,15 @@ class Job(JobContext):
     @classmethod
     def create(
         cls,
-        process: Process,
+        workflow: "Workflow",
         request: ProcessRequest,
         job_id: Optional[str] = None,
     ) -> "Job":
         """
-        Create a new job for the given process and process request.
+        Create a new job for the given workflow and process request.
 
         Args:
-            process: The process.
+            workflow: The Python workflow to execute.
             request: The process request.
                 Names of request inputs must be valid Python identifiers or
                 sequences of Python identifiers separated by the dot
@@ -150,7 +152,8 @@ class Job(JobContext):
                 with respect to its process input description.
         """
 
-        process_desc = process.description
+        process_desc = workflow.description
+        model_class = workflow.main_step.model_class
         input_params = request.inputs or {}
         input_default_params = {
             input_name: input_info.schema_.default
@@ -165,16 +168,16 @@ class Job(JobContext):
             elif input_name in input_default_params:
                 input_values[input_name] = input_default_params[input_name]
 
-        model_instance: pydantic.BaseModel = process.model_class(**input_values)
+        model_instance: pydantic.BaseModel = model_class(**input_values)
 
         function_kwargs = {
             k: getattr(model_instance, k)
-            for k in process.model_class.model_fields.keys()
+            for k in model_class.model_fields
             if k in input_values
         }
 
-        return Job(
-            process=process,
+        return cls(
+            workflow=workflow,
             job_id=job_id or f"{uuid.uuid4()}",
             function_kwargs=function_kwargs,
             subscriber=request.subscriber,
@@ -183,7 +186,7 @@ class Job(JobContext):
     def __init__(
         self,
         *,
-        process: Process,
+        workflow: "Workflow",
         job_id: str,
         function_kwargs: dict[str, Any],
         subscriber: Optional[Subscriber] = None,
@@ -191,11 +194,11 @@ class Job(JobContext):
         """Internal constructor.
         Use `Job.create() instead.`
         """
-        self.process = process
+        self.workflow = workflow
         # noinspection PyTypeChecker
         self.job_info = JobInfo(  # noqa [call-arg]
             jobID=job_id,
-            processID=process.description.id,
+            processID=workflow.id,
             status=JobStatus.accepted,
             created=self._now(),
         )
@@ -245,15 +248,16 @@ class Job(JobContext):
         ctx = __job_context__ = self  # noqa: F841
 
         function_kwargs: dict[str, Any] = dict(self.function_kwargs)
+        main_step = self.workflow.main_step
 
         # use "inputs arg", if needed
-        inputs_arg = self.process.inputs_arg
+        inputs_arg = main_step.inputs_arg
         if inputs_arg:
             function_kwargs.pop(inputs_arg, None)
-            function_kwargs = {inputs_arg: self.process.model_class(**function_kwargs)}
+            function_kwargs = {inputs_arg: main_step.model_class(**function_kwargs)}
 
         # inject job context, if needed
-        ctx_arg = self.process.job_ctx_arg
+        ctx_arg = main_step.job_ctx_arg
         if ctx_arg:
             function_kwargs.pop(ctx_arg, None)
             function_kwargs = {ctx_arg: ctx, **function_kwargs}
@@ -261,9 +265,8 @@ class Job(JobContext):
         self._start_job()
         try:
             self.check_cancelled()
-            function_result = self.process.function(**function_kwargs)
+            job_results = JobResults(self.workflow.run(**function_kwargs))
             self._finish_job(JobStatus.successful)
-            job_results = self._get_job_results(function_result)
             self._maybe_notify_success(job_results)
             return job_results
         except JobCancelledException:
@@ -273,26 +276,6 @@ class Job(JobContext):
             self._finish_job(JobStatus.failed, exception=e)
             self._maybe_notify_failed()
         return None
-
-    def _get_job_results(self, function_result: Any) -> JobResults:
-        assert self.job_info.status == JobStatus.successful
-        assert self.job_info.processID is not None
-
-        # Outputs are already validated and normalized by
-        # `ExecutionContext.normalize_outputs()`.
-        if isinstance(function_result, dict):
-            return JobResults(**function_result)
-
-        outputs = self.process.description.outputs or {}
-        output_count = len(outputs)
-        return JobResults(
-            **{
-                output_name: (
-                    function_result if output_count == 1 else function_result[i]
-                )
-                for i, output_name in enumerate(outputs.keys())
-            }
-        )
 
     def _start_job(self):
         # noinspection PyTypeChecker

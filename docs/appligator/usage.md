@@ -19,10 +19,10 @@ pixi add appligator
 
 ## Overview
 
-Appligator takes a [Procodile](../procodile/index.md) `ProcessRegistry` and
-transforms its workflows into artifacts that can be run by workflow orchestrators.
-Currently Appligator targets [Apache Airflow](https://airflow.apache.org/) and
-produces two kinds of output:
+Appligator loads an installed generator and lets it resolve the input source.
+The [Apache Airflow](https://airflow.apache.org/) generator loads a
+[Procodile](../procodile/index.md) registry and uses its Python workflows to
+produce two kinds of output.
 
 - **Airflow DAG files** — standalone Python DAG definitions ready to drop into
   an Airflow DAGs folder, with each workflow step executed as a
@@ -89,30 +89,37 @@ and how the build happens (e.g. in a CI pipeline).
 
 ## Registering a generator
 
-Subclass `appligator.Generator` and export an instance. The first parameter of
-`generate` after `self` receives the resolved `ProcessRegistry`. Declare any
-additional CLI arguments and options with Typer and accept them as keywords.
+Subclass `appligator.Generator` with the source type as its first type argument
+and export an instance. Implement `resolve_source(reference)` to load that
+source from the first CLI argument. Appligator passes the returned object as
+the first argument to `generate`. Declare any additional CLI arguments and
+options with Typer and accept them as keywords.
 
 ```python
+from collections.abc import Mapping
 from typing import Annotated
 
 import typer
 
 from appligator import Generator
+from gavicore.models.core import ProcessDescription
 from procodile import ProcessRegistry
 
 
-class ListProcesses(Generator[...]):
+class ListProcesses(Generator[Mapping[str, ProcessDescription], ...]):
     """List processes in the registry."""
+
+    def resolve_source(self, reference: str) -> Mapping[str, ProcessDescription]:
+        return ProcessRegistry.resolve_reference(reference)
 
     def generate(
         self,
-        registry: ProcessRegistry,
+        descriptions: Mapping[str, ProcessDescription],
         /,
         *,
         prefix: Annotated[str, typer.Option()] = "",
     ) -> None:
-        for process_id in registry:
+        for process_id in descriptions:
             if process_id.startswith(prefix):
                 typer.echo(process_id)
 
@@ -127,22 +134,16 @@ Register the instance in the generator package's `pyproject.toml`.
 list-processes = "my_package.cli:generator"
 ```
 
-To migrate a function-based entry point, move the function into a
-`Generator.generate` method, accept a resolved registry as its first argument
-after `self`, and point the entry point to an instance of the class.
-
 After installing the package, `appligator generate --help` lists
 `list-processes` with the first line of its class docstring. Run
 `appligator generate list-processes --help` to see its full description,
 arguments, and options.
 [Typer command options](https://typer.tiangolo.com/tutorial/commands/options/)
 
-Appligator calls `resolve_registry(reference)` with the first CLI argument.
-The default implementation accepts installed registry names and direct
-`module.path:attribute` references. Override the method to accept custom
-references and return a `ProcessRegistry`. You can delegate standard references
-to `super().resolve_registry(reference)`. Raise `ValueError` or `TypeError` to
-report a lookup failure on the CLI.
+Use `ProcessRegistry.resolve_reference(reference)` to accept installed registry
+names and `module.path:attribute` references. A generator can also resolve
+another kind of source and return the type that its `generate` method expects.
+Raise `ValueError` or `TypeError` to report a source lookup failure on the CLI.
 
 ## Kubernetes configuration
 
