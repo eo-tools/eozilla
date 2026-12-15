@@ -6,9 +6,9 @@ import unittest
 from gavicore.models.core import ProcessDescription
 from procodile import (
     FromMain,
-    WorkflowStep,
     ProcessRegistry,
     Workflow,
+    WorkflowStep,
     WorkflowStepRegistry,
 )
 

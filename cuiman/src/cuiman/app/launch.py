@@ -40,10 +40,9 @@ import remotestate as rs
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
-from gavicore.models.core import ProcessList
-
 from cuiman.api.branding import AppBranding, AppImageIcon
 from cuiman.api.config import ClientConfig
+from gavicore.models.core import ProcessList
 
 CONFIG_ENDPOINT = "/config.json"
 """Session-authenticated runtime configuration endpoint for the browser app."""
