@@ -73,7 +73,7 @@ def test_generate_airflow_dag_from_workflow():
         "    catchup=False,\n"
         "    is_paused_upon_creation=False,\n"
         "    params={\n"
-        "    \"id\": Param(type='string', title='main input')\n"
+        "    \"id\": Param(**{'type': 'string', 'title': 'main input'})\n"
         "    },\n"
         ") as dag:\n"
         "\n"

@@ -154,8 +154,7 @@ def render_dag_params(params: dict[str, dict]) -> str:
     lines = []
 
     for name, schema in params.items():
-        args = ", ".join(f"{k}={v!r}" for k, v in schema.items())
-        lines.append(f'{TAB}"{name}": Param({args})')
+        lines.append(f"{TAB}{name!r}: Param(**{schema!r})")
 
     return ",\n".join(lines)
 

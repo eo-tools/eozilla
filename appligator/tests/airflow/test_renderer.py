@@ -33,6 +33,19 @@ class TestRenderHeader(unittest.TestCase):
 
 
 class TestRenderDagParams(unittest.TestCase):
+    def test_preserves_schema_keys_in_param_call(self):
+        params = {
+            "geometry": {
+                "type": "string",
+                "x-ui-order": 10,
+                "if": {"const": "map"},
+            },
+        }
+
+        result = render_dag_params(params)
+
+        self.assertEqual(eval("{" + result + "}", {"Param": dict}), params)
+
     def test_render_dag_params(self):
         params = {
             "id": {"default": "abc", "type": "string"},
@@ -41,8 +54,7 @@ class TestRenderDagParams(unittest.TestCase):
 
         result = render_dag_params(params)
 
-        self.assertIn("\"id\": Param(default='abc', type='string')", result)
-        self.assertIn("\"count\": Param(default=3, type='integer')", result)
+        self.assertEqual(eval("{" + result + "}", {"Param": dict}), params)
 
 
 class TestRenderDagOpen(unittest.TestCase):
