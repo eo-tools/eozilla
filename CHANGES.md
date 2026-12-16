@@ -12,6 +12,11 @@
     can be started with `wraptile run -- testing`. (#272)
   - **Procodile** and **Appligator** discover used process registries through 
     `eozilla.procodile.process_registries`. (#271)
+  - **Appligator** discovers generators through `eozilla.appligator.generators`.
+    Entry points export `appligator.Generator` instances that receive a resolved
+    process registry and can override registry resolution. Airflow is available
+    under `appligator generate airflow`. Registry-first invocations still select
+    Airflow. (#269)
 
 - The **Cuiman** client's opener API has been revised. (#243)
   The changes are  
