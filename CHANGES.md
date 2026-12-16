@@ -59,7 +59,7 @@
 ### Fixes
 
 - **Procodile** now exits with status 1 when an `execute-process` job fails.
-  The job status and error message are still available as JSON on stdout.
+  The job status and error message are still available as JSON on stdout (#280).
 
 - **Cuiman** now checks keyring backend availability before storing
   credentials. If no usable backend is available, it uses an in-memory store
