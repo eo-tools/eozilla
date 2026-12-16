@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Callable, Optional, Union
 
 import typer
 
+from gavicore.models.core import JobStatus
 from gavicore.util.cli.group import AliasedGroup
 from gavicore.util.cli.parameters import (
     DOT_PATH_OPTION,
@@ -163,6 +164,8 @@ def new_cli(
             typer.echo(job_results.model_dump_json(indent=2))
         else:
             typer.echo(job.job_info.model_dump_json(indent=2))
+            if job.job_info.status == JobStatus.failed:
+                raise typer.Exit(code=1)
 
     @t.command("list-processes", help="List all processes.")
     def list_processes(ctx: typer.Context):
