@@ -132,7 +132,7 @@ def new_cli(
         request_file: Annotated[Optional[str], REQUEST_FILE_OPTION] = None,
     ):
         """
-        Execute a process.
+        Execute a process synchronously.
 
         The process request to be submitted may be read from a file given
         by `--request`, or from `stdin`, or from the `process_id` argument
