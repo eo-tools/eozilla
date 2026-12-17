@@ -3,6 +3,7 @@
 #  https://opensource.org/license/apache-2-0.
 
 import os
+import re
 from unittest import TestCase
 from unittest.mock import MagicMock, patch
 
@@ -17,18 +18,24 @@ from wraptile.constants import ENV_VAR_SERVICE
 runner = CliRunner()
 
 
+def _normalize_help(output: str) -> str:
+    # Rich can emit ANSI styles even when the runner captures its output.
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m", "", output).split())
+
+
 class CliTest(TestCase):
     def test_help(self):
         result = runner.invoke(cli, ["--help"])
         self.assertEqual(0, result.exit_code)
+        output = _normalize_help(result.output)
         self.assertIn(
             "`wraptile` is a web server that provides a process API",
-            result.output,
+            output,
         )
         self.assertIn(
             "Usage: wraptile [OPTIONS] COMMAND [OPTIONS] "
             "[SERVICE [-- SERVICE-OPTIONS]]",
-            " ".join(result.output.split()),
+            output,
         )
 
     def test_command_help(self):
@@ -39,7 +46,7 @@ class CliTest(TestCase):
                 self.assertIn(
                     f"Usage: wraptile {command} [OPTIONS] "
                     "[SERVICE [-- SERVICE-OPTIONS]]",
-                    " ".join(result.output.split()),
+                    _normalize_help(result.output),
                 )
 
     def test_version(self):
