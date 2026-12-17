@@ -61,6 +61,9 @@
 - **Wraptile CLI** now shows the service argument metavar and service-specific
   options in the top-level `--help` usage.
 
+- **Procodile** now exits with status 1 when an `execute-process` job is not successful.
+  The job status and error message are still available as JSON on stdout (#280).
+
 - **Cuiman** now checks keyring backend availability before storing
   credentials. If no usable backend is available, it uses an in-memory store
   and warns when saving credentials so login can proceed on headless
