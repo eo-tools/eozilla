@@ -9,6 +9,7 @@ import pydantic
 import pytest
 from pydantic import BaseModel, Field
 
+import procodile
 from gavicore.models.core import (
     DataType,
     InputDescription,
@@ -17,10 +18,25 @@ from gavicore.models.core import (
     Schema,
 )
 from gavicore.util.testing import BaseModelMixin
-from procodile import JobContext, Process, WorkflowStep
+from procodile import JobContext, WorkflowStep
 
 
 def test_process_alias():
+    with pytest.warns(DeprecationWarning, match=r"procodile\.WorkflowStep"):
+        from procodile import Process
+
+    assert Process is WorkflowStep
+    with pytest.warns(DeprecationWarning, match=r"procodile\.WorkflowStep"):
+        assert procodile.Process is WorkflowStep
+    assert "Process" in dir(procodile)
+    with pytest.raises(AttributeError):
+        getattr(procodile, "UnknownStep")
+
+
+def test_legacy_process_import():
+    with pytest.warns(DeprecationWarning, match="import WorkflowStep"):
+        from procodile.process import Process
+
     assert Process is WorkflowStep
 
 

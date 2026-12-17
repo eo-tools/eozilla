@@ -24,6 +24,9 @@ class WorkflowStep:
     """
     The Python function and metadata for a workflow step.
 
+    The alias `procodile.Process` is deprecated. Accessing it emits a
+    `DeprecationWarning`. Use `procodile.WorkflowStep` instead.
+
     Attributes:
         function: The user's Python function.
         signature: The signature of `function`.
