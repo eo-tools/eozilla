@@ -3,7 +3,9 @@
 `wraptile` is a web server that provides a process API
 for a given workflow orchestration system.
 The provided process API is compliant with the
-OGC API - Processes Part 1: Core Standard (https://ogcapi.ogc.org/processes/).
+OGC API — Processes — Part 1: Core Standard and
+OGC API — Processes — Part 2: Deploy, Replace, Undeploy
+(https://ogcapi.ogc.org/processes/).
 
 
 The SERVICE argument may be followed by a `--` to pass one or more 
