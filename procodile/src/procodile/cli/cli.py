@@ -164,7 +164,7 @@ def new_cli(
             typer.echo(job_results.model_dump_json(indent=2))
         else:
             typer.echo(job.job_info.model_dump_json(indent=2))
-            if job.job_info.status == JobStatus.failed:
+            if job.job_info.status != JobStatus.successful:
                 raise typer.Exit(code=1)
 
     @t.command("list-processes", help="List all processes.")
