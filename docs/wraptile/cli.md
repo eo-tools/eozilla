@@ -42,7 +42,7 @@ $ wraptile run [OPTIONS] [SERVICE [-- SERVICE-OPTIONS]]
 
 **Arguments**:
 
-* `[SERVICE [-- SERVICE-OPTIONS]]`: Service instance optionally followed by `--` to pass service-specific arguments and options. SERVICE should have the form `path.to.module:service`.  [env var: EOZILLA_SERVICE]
+* `[SERVICE [-- SERVICE-OPTIONS]]`: Registered service name or `path.to.module:service` reference, optionally followed by `--` to pass service-specific arguments and options.  [env var: EOZILLA_SERVICE]
 
 **Options**:
 
@@ -62,7 +62,7 @@ $ wraptile dev [OPTIONS] [SERVICE [-- SERVICE-OPTIONS]]
 
 **Arguments**:
 
-* `[SERVICE [-- SERVICE-OPTIONS]]`: Service instance optionally followed by `--` to pass service-specific arguments and options. SERVICE should have the form `path.to.module:service`.  [env var: EOZILLA_SERVICE]
+* `[SERVICE [-- SERVICE-OPTIONS]]`: Registered service name or `path.to.module:service` reference, optionally followed by `--` to pass service-specific arguments and options.  [env var: EOZILLA_SERVICE]
 
 **Options**:
 

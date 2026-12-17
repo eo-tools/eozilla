@@ -10,7 +10,10 @@ from procodile_example import __version__
 # The `cli` is a Typer application of type `typer.Typer()`,
 # so can use the instance to register your own commands.
 cli = new_cli(
-    registry="procodile_example.processes:registry",
+    # Note, we use registry's entry point name here.
+    # We could also have used
+    # registry="procodile_example.processes:registry",
+    registry="procodile-example",
     name="procodile-example",
     summary="This is the CLI of the Eozilla Procodile example.",
     version=__version__,

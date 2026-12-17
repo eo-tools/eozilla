@@ -53,6 +53,9 @@ dependencies = [
 [project.scripts]
 wraptile = "wraptile.cli:cli"
 
+[project.entry-points."eozilla.wraptile.services"]
+testing = "wraptile.services.local.testing:service"
+
 [project.urls]
 Documentation = "https://eo-tools.github.io/eozilla"
 Repository = "https://github.com/eo-tools/eozilla"

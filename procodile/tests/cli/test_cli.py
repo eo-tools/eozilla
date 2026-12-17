@@ -2,8 +2,11 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+import json
+from pathlib import Path
 from unittest import TestCase
 
+import pytest
 import typer.testing
 
 from procodile import ProcessRegistry
@@ -23,6 +26,33 @@ def f2(x: bool, y: str, z: float) -> tuple:
     if y == "bibo":
         raise ValueError("y must not be bibo")
     return x, y, z
+
+
+def test_cli_loads_registry_by_entry_point(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify that the CLI lists processes from a registry selected by name.
+
+    Put temporary distribution metadata on sys.path so Python discovers the
+    `test_processes` entry point, which refers to this module's registry.
+    """
+    dist_info = tmp_path / "procodile_test_registry-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(
+        "Name: procodile-test-registry\nVersion: 1.0\n", encoding="utf-8"
+    )
+    (dist_info / "entry_points.txt").write_text(
+        "[eozilla.procodile.process_registries]\n"
+        f"test_processes = {__name__}:registry\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+
+    cli = new_cli(registry="test_processes", name="foobar", version="1.0.0")
+    result = typer.testing.CliRunner().invoke(cli, ["list-processes"])
+
+    assert result.exit_code == 0, result.exception
+    assert set(json.loads(result.output)) == {"f1", "f2"}
 
 
 # noinspection PyUnresolvedReferences

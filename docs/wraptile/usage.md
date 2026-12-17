@@ -6,14 +6,33 @@ Running Wraptile with a local service:
 
 ```commandline
 pixi shell
-wraptile run -- wraptile.services.local.testing:service --processes --max-workers=5
+wraptile run -- testing --processes --max-workers=5
 ```
+
+`testing` selects the built-in testing service. The direct reference
+`wraptile.services.local.testing:service` selects the same instance. Both forms
+also work in `EOZILLA_SERVICE` and accept the same service options.
 
 The possible options are
 
 * `--processes` /  `--no-processes`: Whether to use processes or threads, defaults
   to threads.
 * `--max-workers=INTEGER`: Maximum number of processes or threads, defaults to 3.
+
+## Registering an installed service
+
+In the service package's `pyproject.toml`, register the name operators will use
+and point it to an exported `ServiceBase` instance.
+
+```toml
+[project.entry-points."eozilla.wraptile.services"]
+my_service = "my_package.server:service"
+```
+
+After installing the package in Wraptile's environment, run
+`wraptile run -- my_service` or set `EOZILLA_SERVICE=my_service`. Wraptile loads
+the selected service when the server starts and enables the deployment routes
+if the service implements `DruService`.
 
 ## Airflow service
 
@@ -162,7 +181,7 @@ Remote clients need access to that filesystem to use the file alternates.
 
 These processes supply raw API values and reachable products for app testing.
 They do not add new browser STAC presentation or Python Asset actions. See the
-[Cuiman opener guide](../cuiman/guides/openers.md#native-stac-outputs) for opening
+[Cuiman reader guide](../cuiman/guides/readers.md#native-stac-outputs) for opening
 these outputs as native PySTAC objects.
 
 When finished, stop the server and remove the generated run directories from

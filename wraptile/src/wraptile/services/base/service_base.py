@@ -6,7 +6,7 @@ import logging
 import os
 import shlex
 from abc import ABC
-from typing import Optional
+from typing import Optional, Self
 
 import fastapi
 import yaml
@@ -19,9 +19,11 @@ from gavicore.models.core import (
 )
 from gavicore.service.core import Service
 from gavicore.service.dru import DruService
-from gavicore.util.dynimp import import_value
+from gavicore.util.dynimp import import_value, load_extension
 from wraptile.constants import ENV_VAR_SERVICE
 from wraptile.exceptions import ServiceConfigException
+
+_ENTRY_POINT_GROUP = "eozilla.wraptile.services"
 
 DEFAULT_CONFORMS_TO = [
     "http://www.opengis.net/spec/ogcapi-processes-1/1.0/conf/core",
@@ -37,6 +39,23 @@ DEFAULT_CONFORMS_TO = [
 
 class ServiceBase(Service, ABC):
     @classmethod
+    def resolve_reference(cls, service_ref: str) -> Self:
+        """Resolve a registered service name or a direct `module:service` reference.
+
+        Raise `ValueError` if the reference cannot be resolved and `TypeError`
+        if the resolved object is incompatible with the expected service class.
+        """
+        if ":" in service_ref:
+            return import_value(
+                service_ref,
+                type=cls,
+                name="service",
+                example="path.to.module:service",
+            )
+
+        return load_extension(_ENTRY_POINT_GROUP, service_ref, type=cls, kind="service")
+
+    @classmethod
     def load(cls) -> "ServiceBase":
         """
         Load the service instance from environment variable.
@@ -45,7 +64,7 @@ class ServiceBase(Service, ABC):
             A configured service instance of type `ServiceBase`.
 
         Raises:
-            ConfigException: if a server configuration error occurs.
+            ServiceConfigException: if a server configuration error occurs.
         """
         service_spec: str | None = os.environ.get(ENV_VAR_SERVICE)
         service_args = shlex.split(service_spec) if service_spec else []
@@ -80,19 +99,14 @@ class ServiceBase(Service, ABC):
         if not args:
             service_help = (
                 f"The service must be passed in the form {'path.to.module:service'!r} "
-                "either as first command-line argument or using the environment "
-                f"variable {ENV_VAR_SERVICE!r}."
+                "or as a registered name, either as the first service argument "
+                f"or using the environment variable {ENV_VAR_SERVICE!r}."
             )
             raise ServiceConfigException(f"Service not specified. {service_help}")
 
         service_ref, args = args[0], args[1:]
         try:
-            service = import_value(
-                service_ref,
-                type=ServiceBase,  # type: ignore[type-abstract]
-                name="service",
-                example="path.to.module:service",
-            )
+            service = ServiceBase.resolve_reference(service_ref)
 
             if issubclass(service.__class__, DruService):
                 from wraptile.app import app as app_module

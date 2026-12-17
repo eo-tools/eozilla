@@ -1,9 +1,73 @@
 ## Changes in version 0.5.0 (in development)
 
+### Enhancements
+
+- Established a plugin architecture based on standard entry points. (#274)
+  The following entry points have been introduced and can now be used to 
+  specify Eozilla extensions by a plugin package's `pyproject.toml`:
+  - **Cuiman** discovers job result openers through entry point
+    `eozilla.cuiman.job_result_readers`. (#270) 
+  - **Wraptile** discovers services through `eozilla.wraptile.services`.
+    Wraptile registers its existing local testing service as `testing`, so it
+    can be started with `wraptile run -- testing`. (#272)
+  - **Procodile** and **Appligator** discover used process registries through 
+    `eozilla.procodile.process_registries`. (#271)
+  - **Appligator** discovers generators through `eozilla.appligator.generators`.
+    Entry points export `appligator.Generator` instances that receive a resolved
+    process registry and can override registry resolution. Airflow is available
+    under `appligator generate airflow`. Registry-first invocations still select
+    Airflow. (#269)
+
+- The **Cuiman** client's opener API has been revised. (#243)
+  The changes are  
+
+  - `Client` and `AsyncClient` now use `read_job_result()`.
+    Their `open_job_result()` methods remain temporarily as deprecated helpers
+    that forward calls and emit `DeprecationWarning`.
+
+  - Breaking API changes: imports move from
+    `cuiman.api.opener` to `cuiman.api.reader`, with reader class and error 
+    names. Configuration uses `extra_job_result_readers`, 
+    `register_job_result_reader()`, and `get_job_result_reader_registry()`. 
+    `JobOptions.opener_options` becomes `reader_options`. 
+    No other compatibility aliases are provided.
+    See the [reader guide](docs/cuiman/guides/readers.md).
+
+  - Custom readers implement `accept_job_result()` and `read_job_result()`; 
+    path readers implement `read_path_like()`. Each concrete
+    reader, including subclasses, must declare a unique `reader_id`. Callers 
+    can select a reader with `reader_id`; inherited `option_policy` continues 
+    to govern backend options independently of reader identity.
+
+  - `Client` and `AsyncClient` accept already retrieved `JobResults`, 
+    selecting an output without polling, process lookup, refetching the result
+    document, or modifying the supplied results. Reusing the original result 
+    object preserves available URL context for relative STAC links, including 
+    across clients. A sole output is selected automatically; multiple outputs 
+    require `output_name`.
+
+  - When `read_job_result()` is called with a `data_type` it either returns a 
+    compatible value or raises `JobResultReadError`.
+    Unsupported representation conversions, such as a Zarr dataset result to 
+    `data_type=pandas.DataFrame`, will raise.
+
+  - `read_job_result()` uses media types ahead of filename suffixes when 
+    choosing readers. Explicit `engine` options override inferred defaults; 
+    unsupported overrides raise. Zarr dataset reads infer the xarray `"zarr"` 
+    engine and preserve lazy loading.
+
 ### Fixes
 
 - **Wraptile** now shows the service argument metavar and service-specific
   options in the top-level CLI help usage.
+
+- **Cuiman** now checks keyring backend availability before storing
+  credentials. If no usable backend is available, it uses an in-memory store
+  and warns when saving credentials so login can proceed on headless
+  systems. Credential reads and logout do not emit this warning.
+  Credentials are lost when the process exits and cannot be reused
+  by separate CLI invocations. The CLI displays a clean warning on stderr;
+  Python callers receive a filterable `SecretStoreFallbackWarning`. (#257)
 
 - **Cuiman** allows its app to connect when a service's landing page returns
   HTTP 404 but authenticated process discovery works. A warning identifies the
@@ -13,7 +77,12 @@
   redirects or changes to the app's connection settings would bypass Cuiman's
   authenticated API proxy. Redirects are blocked before the browser can encounter
   misleading CORS errors, and connection recovery preserves the proxy URL and
-  Python-managed authentication. Related to #258.
+  Python-managed authentication. (#258)
+
+- **Cuiman's Eozilla App** now opens the bounding-box map for process inputs
+  declared as four-number arrays with `format: bbox` and no explicit widget.
+  The GUI generation guide documents both ways to select the map editor.
+  (#265, [eozilla-app #114](https://github.com/eo-tools/eozilla-app/issues/114))
 
 ### Other Changes
 

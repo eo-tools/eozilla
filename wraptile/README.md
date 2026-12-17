@@ -12,8 +12,11 @@ Running Wraptile with a local service:
 
 ```commandline
 pixi shell
-wraptile run -- wraptile.services.local.testing:service --processes --max-workers=5
+wraptile run -- testing --processes --max-workers=5
 ```
+
+The built-in `testing` name and the direct reference
+`wraptile.services.local.testing:service` select the same service.
 
 The possible options are
 

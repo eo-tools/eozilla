@@ -2,6 +2,7 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+from importlib.metadata import EntryPoint
 from typing import Optional
 from unittest import TestCase
 from unittest.mock import patch
@@ -167,11 +168,11 @@ class ServiceBaseTest(TestCase):
             "", r"Service not specified\. The service must be passed in the form"
         )
 
-    def test_load_env_var_with_invalid_service_spec(self):
+    def test_load_env_var_with_unknown_service_name(self):
         self.assert_fails_with_config_exception(
             "hello.service",
-            r"The service reference must be passed in the form "
-            r"'path\.to\.module\:service', but got 'hello\.service'\.",
+            r"Unknown service 'hello\.service' in entry-point group "
+            r"'eozilla\.wraptile\.services'\.",
         )
 
     def test_load_env_var_with_invalid_service_module(self):
@@ -208,17 +209,28 @@ class ServiceBaseTest(TestCase):
             r"but got '12' as key, which is not an identifier\.",
         )
 
-    def test_load_injects_dru_routes(self):
-        service_spec = "tests.services.base.test_service_base:dru_service"
+    def test_load_named_service_injects_dru_routes(self):
+        group = "eozilla.wraptile.services"
+        entry_point = EntryPoint(
+            name="dru", value=f"{__name__}:dru_service", group=group
+        )
         route_app = FastAPI()
         with (
-            set_env_cm(**{ENV_VAR_SERVICE: service_spec}),
+            set_env_cm(**{ENV_VAR_SERVICE: "dru --threads --workers=4"}),
+            patch(
+                "gavicore.util.dynimp.entry_points",
+                return_value=[entry_point],
+            ) as discover,
             patch("wraptile.app.app", route_app),
         ):
             s = ServiceBase.load()
+        discover.assert_called_once_with(group=group, name="dru")
         self.assertIsInstance(s, MyDruService)
         self.assertTrue(issubclass(s.__class__, ServiceBase))
         self.assertTrue(issubclass(s.__class__, DruService))
+        self.assertEqual("dru", s.service_ref)
+        self.assertEqual(True, s.threads)
+        self.assertEqual(4, s.workers)
         self.assertSetEqual(
             {
                 ("/processes", "post"),
@@ -238,3 +250,24 @@ class ServiceBaseTest(TestCase):
         with set_env_cm(**{ENV_VAR_SERVICE: value}):
             with pytest.raises(ServiceConfigException, match=match):
                 ServiceBase.load()
+
+
+@pytest.mark.parametrize(
+    "targets,message",
+    [
+        (("missing_one:service", "missing_two:service"), r"Duplicate service 'plugin'"),
+        (("missing_module:service",), r"Cannot load service 'plugin'"),
+        (("builtins:int",), r"Service 'plugin'.*must be an instance of ServiceBase"),
+    ],
+)
+def test_load_rejects_invalid_service_entry_points(targets, message):
+    entries = [
+        EntryPoint(name="plugin", value=target, group="eozilla.wraptile.services")
+        for target in targets
+    ]
+    with (
+        set_env_cm(**{ENV_VAR_SERVICE: "plugin"}),
+        patch("gavicore.util.dynimp.entry_points", return_value=entries),
+        pytest.raises(ServiceConfigException, match=message),
+    ):
+        ServiceBase.load()

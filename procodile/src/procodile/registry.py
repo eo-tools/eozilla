@@ -9,9 +9,12 @@ from typing import Callable, Optional
 from pydantic.fields import FieldInfo
 
 from gavicore.models.core import InputDescription, OutputDescription
+from gavicore.util.dynimp import import_value, load_extension
 
 from .process import Process
 from .workflow import Workflow
+
+_ENTRY_POINT_GROUP = "eozilla.procodile.process_registries"
 
 
 class ProcessRegistry(Mapping[str, Process]):
@@ -75,6 +78,25 @@ class ProcessRegistry(Mapping[str, Process]):
         return projected
 
     # --- Public API ---
+
+    @staticmethod
+    def resolve_reference(reference: str) -> "ProcessRegistry":
+        """Load a registry by its installed name or direct `module:attribute` reference.
+
+        Raise `ValueError` if the reference cannot be resolved and `TypeError`
+        if it points to an object that is incompatible with `ProcessRegistry`.
+        """
+        if ":" in reference:
+            return import_value(
+                reference,
+                type=ProcessRegistry,
+                name="process registry",
+                example="path.to.module:registry",
+            )
+
+        return load_extension(
+            _ENTRY_POINT_GROUP, reference, type=ProcessRegistry, kind="process registry"
+        )
 
     # noinspection PyShadowingBuiltins
     def main(

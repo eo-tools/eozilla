@@ -29,6 +29,11 @@ class ServiceProviderTest(TestCase):
             self.assertIs(test_service, ServiceProvider.get_instance())
             self.assertIs(test_service, get_service())
 
+    def test_set_from_registered_name(self):
+        with set_env_cm(EOZILLA_SERVICE="testing"):
+            self.assertIs(test_service, ServiceProvider.get_instance())
+            self.assertEqual("testing", test_service.service_ref)
+
     # noinspection PyMethodMayBeStatic
     def test_not_set(self):
         with set_env_cm(EOZILLA_SERVICE=None):
