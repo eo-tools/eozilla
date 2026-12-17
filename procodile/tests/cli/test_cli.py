@@ -104,10 +104,11 @@ class CliTestMixin:
             "-i",
             "z=1.8",
         )
-        self.assertEqual(0, result.exit_code, msg=self.get_result_msg(result))
-        self.assertIn('  "processID": "f2",', result.output)
-        self.assertIn('  "status": "failed",', result.output)
-        self.assertIn('  "message": "y must not be bibo",', result.output)
+        self.assertEqual(1, result.exit_code, msg=self.get_result_msg(result))
+        job_info = json.loads(result.stdout)
+        self.assertEqual("f2", job_info["processID"])
+        self.assertEqual("failed", job_info["status"])
+        self.assertEqual("y must not be bibo", job_info["message"])
 
     def test_execute_process_fail(self):
         result = self.invoke_cli("execute-process", "f5")
