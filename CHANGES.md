@@ -58,8 +58,8 @@
 
 ### Fixes
 
-- **Wraptile** now shows the service argument metavar and service-specific
-  options in the top-level CLI help usage.
+- **Wraptile CLI** now shows the service argument metavar and service-specific
+  options in the top-level `--help` usage.
 
 - **Cuiman** now checks keyring backend availability before storing
   credentials. If no usable backend is available, it uses an in-memory store
