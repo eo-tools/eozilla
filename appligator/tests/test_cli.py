@@ -165,7 +165,9 @@ def test_generator_config_file_and_cli_overrides(tmp_path: Path):
     assert "Extra inputs are not permitted" in output
 
 
-def _run_generator(config_model: type[GeneratorConfig], *args: str):
+def _run_generator(
+    config_model: type[GeneratorConfig], *args: str, env: dict[str, str] | None = None
+):
     class ConfigGenerator(Generator[GeneratorConfig]):
         config_type = config_model
 
@@ -177,27 +179,36 @@ def _run_generator(config_model: type[GeneratorConfig], *args: str):
             typer.echo(config.model_dump_json())
 
     with patch("appligator.cli.load_extension", return_value=ConfigGenerator()):
-        return runner.invoke(cli, ["generate", "example", "test-registry", *args])
+        return runner.invoke(
+            cli, ["generate", "example", "test-registry", *args], env=env
+        )
 
 
-def test_omitted_generator_option_callback_cannot_override_yaml(tmp_path: Path):
-    def format_label(value: str | None) -> str:
-        return value.upper() if value else "CALLBACK DEFAULT"
+@pytest.mark.parametrize(
+    "label_args, expected_label",
+    [
+        ((), "from YAML"),
+        (("--label", ""), "from YAML"),
+        (("--label", "from CLI"), "FROM CLI"),
+    ],
+    ids=["omitted", "empty", "supplied"],
+)
+def test_generator_option_callback_respects_yaml(
+    tmp_path: Path, label_args: tuple[str, ...], expected_label: str
+):
+    def format_label(value: str | None) -> str | None:
+        if value is None:
+            return "CALLBACK DEFAULT"
+        return value.upper() or None
 
     class Config(GeneratorConfig):
         label: Annotated[str, typer.Option(callback=format_label)] = "default"
 
     path = tmp_path / "settings.yaml"
     path.write_text("label: from YAML\n", encoding="utf-8")
-    args = ("--config-file", str(path))
-
-    result = _run_generator(Config, *args)
+    result = _run_generator(Config, "--config-file", str(path), *label_args)
     assert result.exit_code == 0, result.exception
-    assert json.loads(result.output) == {"label": "from YAML"}
-
-    result = _run_generator(Config, *args, "--label", "from CLI")
-    assert result.exit_code == 0, result.exception
-    assert json.loads(result.output) == {"label": "FROM CLI"}
+    assert json.loads(result.output) == {"label": expected_label}
 
 
 @pytest.mark.parametrize("use_file", [False, True])
@@ -258,6 +269,17 @@ def test_generator_custom_option_cannot_shadow_appligator_flag():
     result = _run_generator(Config, "--help")
     assert result.exit_code == 2
     assert "--version is reserved by Appligator" in Text.from_ansi(result.output).plain
+
+    completion = _run_generator(
+        Config,
+        env={
+            "_APPLIGATOR_COMPLETE": "complete_bash",
+            "COMP_WORDS": "appligator generate example --",
+            "COMP_CWORD": "3",
+        },
+    )
+    assert completion.exit_code == 0, completion.exception
+    assert completion.output.splitlines() == ["--help"]
 
 
 def test_generator_cli_converter_reports_invalid_value():
