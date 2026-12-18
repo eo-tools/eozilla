@@ -44,6 +44,7 @@ from .exceptions import ClientError, ClientWarning
 from .reader import JobResultStatusError
 from .reader.impl._stac.asset import OMITTED, _asset_context, _Omitted
 from .transport import AsyncTransport, TransportArgs
+from .context_manager import add_content_type
 
 _T = TypeVar("_T")
 
@@ -555,9 +556,8 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
         transport = self._get_transport()
         kwargs["content"] = content
 
-        try:
-            transport.headers = {"Content-Type": encoding}
-            return await transport.async_call(
+        with add_content_type(transport, encoding) as temporary_transport:
+            return await temporary_transport.async_call(
                 TransportArgs(
                     path="/processes",
                     method="post",
@@ -573,8 +573,6 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
                     extra_kwargs=kwargs,
                 )
             )
-        finally:
-            del transport.headers["Content-Type"]
 
     async def replace_process(
         self,
@@ -621,9 +619,8 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
         transport = self._get_transport()
         kwargs["content"] = content
 
-        try:
-            transport.headers = {"Content-Type": encoding}
-            return await transport.async_call(
+        with add_content_type(transport, encoding) as temporary_transport:
+            return await temporary_transport.async_call(
                 TransportArgs(
                     path="/processes/{processId}",
                     method="put",
@@ -644,8 +641,6 @@ class AsyncClientMixin(ClientMixinBase[httpx2.AsyncClient]):
                     extra_kwargs=kwargs,
                 )
             )
-        finally:
-            del transport.headers["Content-Type"]
 
     async def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
         """Remove an exisitng and mutable process by providing

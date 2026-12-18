@@ -47,6 +47,7 @@ from .exceptions import ClientError, ClientWarning
 from .reader import JobResultStatusError
 from .reader.impl._stac.asset import OMITTED, _asset_context, _Omitted
 from .transport import Transport, TransportArgs
+from .context_manager import add_content_type
 
 _T = TypeVar("_T")
 
@@ -509,9 +510,8 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
         transport = self._get_transport()
         kwargs["content"] = content
 
-        try:
-            transport.headers = {"Content-Type": encoding}
-            return transport.call(
+        with add_content_type(transport, encoding) as temporary_transport:
+            return temporary_transport.call(
                 TransportArgs(
                     path="/processes",
                     method="post",
@@ -527,8 +527,6 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
                     extra_kwargs=kwargs,
                 )
             )
-        finally:
-            del transport.headers["Content-Type"]
 
     def replace_process(
         self,
@@ -575,9 +573,8 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
         transport = self._get_transport()
         kwargs["content"] = content
 
-        try:
-            transport.headers = {"Content-Type": encoding}
-            return transport.call(
+        with add_content_type(transport, encoding) as temporary_transport:
+            return temporary_transport.call(
                 TransportArgs(
                     path="/processes/{processId}",
                     method="put",
@@ -598,8 +595,6 @@ class ClientMixin(ClientMixinBase[httpx2.Client]):
                     extra_kwargs=kwargs,
                 )
             )
-        finally:
-            del transport.headers["Content-Type"]
 
     def undeploy_process(self, process_id: str, **kwargs: Any) -> None:
         """Remove an exisitng and mutable process by providing
