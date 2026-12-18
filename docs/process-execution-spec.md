@@ -23,7 +23,7 @@ resolve CWL definitions as its own source.
 | --- | --- | --- |
 | Procodile definitions | `ProcessRegistry` stores `Workflow` objects. Mapping lookup returns a callable `Process` facade whose function runs the whole workflow. `get_workflow()` and `workflows()` expose the definitions. | Make the definitions the primary lookup on `WorkflowRegistry`. Expose public process descriptions in a separate catalog. |
 | Python job execution | `Job.create()` takes the facade. The Procodile CLI and Wraptile use it to start a Python job. | Prepare and run jobs directly from the `Workflow` and its main step. |
-| Wraptile service | The local service submits to thread or process pools and keeps Python jobs and their results. | Submit through an executable-process registry and retain run handles. Keep Python-specific pool and worker handling in the local scheduler. |
+| Wraptile service | The local service submits to thread or process pools and keeps Python jobs and their results. | Submit through an executable-process registry and retain run handles. Supply a scheduling function for Python jobs and manage worker pools in Wraptile. |
 | Appligator generation | Generator discovery and selection are already in place. `Generator.resolve_registry()` supplies a Procodile registry. Airflow then reads workflow definitions from it. | Give each generator a source type and let it resolve that source. Airflow takes a mapping of Python workflows. |
 
 A **process** is an OGC API resource. A **workflow** is a Python definition
@@ -36,262 +36,83 @@ the current Python API.
 | Package | Responsibility |
 | --- | --- |
 | **gavicore** | Public execution interfaces and shared OGC models. All consumers and extensions import the contracts from `gavicore.execution`. |
-| **procodile** | Owns Python workflow authoring, `Job` and `JobContext`, the scheduler interface for Python jobs, and the adapter that exposes a workflow as an executable process. |
-| **wraptile** | Owns OGC routes, job IDs, run retention and dismissal, and HTTP error mapping. The service submits through `ExecutableProcess` and reads status and results through `ProcessRun`. Its local Python scheduler manages worker pools and reconciles worker results. |
+| **procodile** | Owns Python workflow authoring, `Job` and `JobContext`, and the adapter that validates requests and prepares Python jobs. The adapter takes a scheduling function. |
+| **wraptile** | Owns OGC routes, job IDs, run retention and dismissal, and HTTP error mapping. The service submits through `ExecutableProcess` and reads status and results through `ProcessRun`. Wraptile supplies the Python scheduling function, manages worker pools, and reconciles worker results. |
 | **appligator** | Owns the `Generator` interface, plugin discovery, and the generation CLI. Each generator declares and resolves its own source. The Airflow generator consumes Python workflow definitions. A future EOAP generator can declare the source it needs to produce an application package. |
 | **cuiman** | Owns the OGC API clients and job monitoring. Uses Gavicore request and response models over HTTP. |
 | **eozilla-eoap** | CWL package validation, persistent deployment, replacement and undeployment, CWL execution, and artifact management. A future adapter would implement the Gavicore execution interfaces. |
 
-### Interfaces and their consumers
+### Key relationships
 
-#### Gavicore
+#### From process ID to run (Gavicore)
 
-The execution contracts share OGC models with the service API. The
-[EOAP migration](#eoap-migration) shows how another backend can implement
-the same execution contracts.
+The registry looks up a reusable process definition. Each accepted submission
+returns a handle for that execution.
 
 ```mermaid
 classDiagram
     direction TB
-    namespace Gavicore {
-        class ProcessCatalog {
-            <<type alias>>
-        }
-        class ProcessRegistry {
-            <<type alias>>
-        }
-        class ExecutableProcess {
-            <<interface>>
-            +ProcessDescription description
-            +submit(request: ProcessRequest, job_id: str) ProcessRun
-        }
-        class ProcessRun {
-            <<interface>>
-            +get_info() JobInfo
-            +get_results() JobResults
-            +request_cancel() None
-        }
-        class InvalidProcessRequest {
-            <<exception>>
-        }
-        class Service {
-            <<abstract>>
-            +get_processes() ProcessList
-            +get_process(process_id) ProcessDescription
-            +execute_process(process_id, request: ProcessRequest) JobInfo
-            +get_job(job_id) JobInfo
-            +get_job_results(job_id) JobResults
-        }
-        class ProcessList
-        class ProcessDescription
-        class InputDescription
-        class ProcessRequest
-        class JobInfo
-        class JobResults
+    class ProcessRegistry
+    class ExecutableProcess {
+        <<interface>>
     }
-
-    ProcessCatalog --> "0..*" ProcessDescription : maps process IDs
-    ProcessRegistry --> "0..*" ExecutableProcess : maps process IDs
-    ExecutableProcess --> ProcessDescription : describes the process
-    ExecutableProcess ..> ProcessRequest : validates inputs
-    ExecutableProcess ..> ProcessRun : returns on acceptance
-    ExecutableProcess ..> InvalidProcessRequest : raises on invalid input
-    ProcessRun ..> JobInfo : reports status
-    ProcessRun ..> JobResults : returns outputs
-    ProcessDescription --> "0..*" InputDescription : describes inputs
-    Service ..> ProcessList : lists processes
-    Service ..> ProcessDescription : describes a process
-    Service ..> ProcessRequest : accepts inputs
-    Service ..> JobInfo : reports status
-    Service ..> JobResults : serves outputs
+    class ProcessRun {
+        <<interface>>
+    }
+    ProcessRegistry --> ExecutableProcess : lookup by ID
+    ExecutableProcess ..> ProcessRun : submit returns
 ```
 
-#### Procodile
+#### Two views of registered workflows (Procodile)
 
-`WorkflowRegistry` supplies Python definitions and exposes a catalog of
-process descriptions. `WorkflowProcess` prepares a Python job and hands it
-to the scheduler interface, shown as `JobScheduler`.
+The registry supplies Python definitions. Its live catalog derives a public
+process description from the same workflow on each lookup.
 
 ```mermaid
 classDiagram
     direction TB
-    namespace Procodile {
-        class WorkflowRegistry
-        class Workflow
-        class WorkflowStepRegistry
-        class WorkflowStep
-        class WorkflowProcess
-        class Job {
-            +create(workflow: Workflow, request: ProcessRequest, job_id: str) Job
-            +run()
-        }
-        class JobContext {
-            <<abstract>>
-        }
-        class JobScheduler {
-            <<interface>>
-            +submit(job: Job, request: ProcessRequest) ProcessRun
-        }
-    }
-    namespace Gavicore {
-        class ProcessCatalog
-        class ProcessDescription
-        class ExecutableProcess
-        class InvalidProcessRequest
-        class ProcessRequest
-        class ProcessRun
-        class JobInfo
-        class JobResults
-    }
-
-    WorkflowRegistry --> "0..*" Workflow : maps workflow IDs
-    WorkflowRegistry --> ProcessCatalog : exposes descriptions
-    Workflow --> WorkflowStepRegistry : holds the step registry
-    WorkflowStepRegistry --> "1..*" WorkflowStep : registers main and dependent steps
-    Workflow --> ProcessDescription : exposes metadata
-    WorkflowProcess ..|> ExecutableProcess
-    WorkflowProcess --> Workflow : binds for execution
-    WorkflowProcess ..> Job : prepares
-    WorkflowProcess --> JobScheduler : delegates scheduling
-    WorkflowProcess ..> InvalidProcessRequest : translates validation errors
-    JobScheduler ..> ProcessRun : returns a run handle
-    Job --|> JobContext
-    Job --> Workflow : executes
-    Job ..> ProcessRequest : binds inputs
-    Job --> JobInfo : tracks status
-    Job ..> JobResults : produces outputs
+    WorkflowRegistry --> Workflow : lookup by ID
+    WorkflowRegistry --> ProcessCatalog : live view
+    ProcessCatalog --> ProcessDescription : lookup by ID
 ```
 
-#### Appligator
+#### A generator chooses its source (Appligator)
 
-Each generator defines its source type. The Airflow generator reads Python
-step dependencies and records each callable's module and qualified name
-in the DAG tasks. Workers resolve those references at runtime. The generator
-uses Gavicore input descriptions to build DAG parameters.
+`Generator` lets each implementation resolve the source it needs. Airflow uses
+Python workflow definitions so its DAG tasks can reference the step callables.
 
 ```mermaid
 classDiagram
     direction TB
-    namespace Appligator {
-        class Generator {
-            <<abstract>>
-            +resolve_source(reference)
-            +generate(source)
-        }
-        class AirflowGenerator
+    class Generator {
+        <<abstract>>
+        +resolve_source(reference)
+        +generate(source)
     }
-    namespace Procodile {
-        class WorkflowRegistry
-        class Workflow
-        class WorkflowStepRegistry
-        class WorkflowStep
-    }
-    namespace Gavicore {
-        class InputDescription
-    }
-
     AirflowGenerator --|> Generator
-    AirflowGenerator ..> WorkflowRegistry : resolves the source reference
-    AirflowGenerator ..> Workflow : generates one DAG per workflow
-    Workflow --> WorkflowStepRegistry : supplies the step graph
-    WorkflowStepRegistry --> "1..*" WorkflowStep : supplies callable references
-    AirflowGenerator ..> InputDescription : builds DAG parameters
+    AirflowGenerator ..> Workflow : reads definitions
 ```
 
-#### Wraptile
+#### Keeping track of accepted runs (Wraptile)
 
-`LocalService` uses Gavicore's registry and run interfaces for the OGC API.
-For Python workflows it binds definitions to the local scheduler. The
-diagram calls the scheduler and run adapter `LocalScheduler` and `LocalRun`.
+After submission, `LocalService` uses the retained handle to serve status,
+results, and dismissal. Those operations only need the job ID.
 
 ```mermaid
 classDiagram
     direction TB
-    namespace Wraptile {
-        class ServiceBase {
-            <<abstract>>
-        }
-        class LocalService
-        class LocalScheduler
-        class LocalRun
-    }
-    namespace Gavicore {
-        class Service {
-            <<abstract>>
-        }
-        class ProcessRegistry
-        class ExecutableProcess
-        class ProcessRun
-        class InvalidProcessRequest
-    }
-    namespace Procodile {
-        class WorkflowRegistry
-        class WorkflowProcess
-        class JobScheduler {
-            <<interface>>
-        }
-        class Job
-    }
-
-    LocalService --|> ServiceBase
-    ServiceBase --|> Service
-    LocalService --> ProcessRegistry : looks up by process ID
-    LocalService ..> ExecutableProcess : submits
     LocalService --> "0..*" ProcessRun : retains by job ID
-    LocalService ..> InvalidProcessRequest : maps to HTTP 400
-    LocalService ..> WorkflowRegistry : adapts Python definitions
-    LocalService ..> WorkflowProcess : binds workflows for submission
-    LocalService --> LocalScheduler : configures the worker pool
-    LocalScheduler ..|> JobScheduler
-    LocalScheduler ..> Job : schedules the prepared job
-    LocalScheduler ..> LocalRun : creates the local run handle
-    LocalRun ..|> ProcessRun
 ```
 
-#### Cuiman
+#### Reading job status (Cuiman)
 
-Cuiman's clients use the OGC HTTP API with Gavicore's request, description,
-status, and result models. The job monitor tracks the latest status snapshot.
+Both client variants read the same Gavicore status model from the OGC HTTP API.
 
 ```mermaid
 classDiagram
     direction TB
-    namespace Cuiman {
-        class Client {
-            +get_processes() ProcessList
-            +get_process(process_id) ProcessDescription
-            +execute_process(process_id, request: ProcessRequest) JobInfo
-            +get_job(job_id) JobInfo
-            +get_job_results(job_id) JobResults
-        }
-        class AsyncClient {
-            +get_processes() ProcessList
-            +get_process(process_id) ProcessDescription
-            +execute_process(process_id, request: ProcessRequest) JobInfo
-            +get_job(job_id) JobInfo
-            +get_job_results(job_id) JobResults
-        }
-        class JobMonitor
-    }
-    namespace Gavicore {
-        class ProcessList
-        class ProcessDescription
-        class ProcessRequest
-        class JobInfo
-        class JobResults
-    }
-
-    Client ..> ProcessList : lists processes
-    Client ..> ProcessDescription : describes a process
-    Client ..> ProcessRequest : submits inputs
-    Client ..> JobInfo : reads job status
-    Client ..> JobResults : retrieves outputs
-    AsyncClient ..> ProcessList
-    AsyncClient ..> ProcessDescription
-    AsyncClient ..> ProcessRequest
-    AsyncClient ..> JobInfo
-    AsyncClient ..> JobResults
-    JobMonitor --> JobInfo : tracks latest status
+    Client ..> JobInfo : get_job
+    AsyncClient ..> JobInfo : get_job
 ```
 
 ## Public contract
@@ -378,16 +199,32 @@ ProcessCatalog: TypeAlias = Mapping[str, ProcessDescription]
    flags, commands, `get_process_registry` configuration key and exit code 1
    on job failure.
 3. Add `gavicore.execution` and bind Python workflows to it with
-   `procodile.WorkflowProcess`. Its `submit()` calls
-   `Job.create(workflow, request, job_id=job_id)` and translates Pydantic
-   input validation errors into `InvalidProcessRequest`. On successful
-   validation, it passes the prepared job and original request to the
-   scheduler. Procodile owns the scheduler interface because it accepts a
-   Python `Job`. Wraptile supplies the worker-pool implementation.
+   `procodile.WorkflowProcess`. Its constructor takes a workflow and a
+   scheduling callable, stored as `self.schedule`. Its `submit()` prepares the
+   job with `Job.create(workflow, request, job_id=job_id)` and translates
+   Pydantic input validation errors from job preparation into
+   `InvalidProcessRequest`. Once validation succeeds, it returns the result
+   of `self.schedule(job, request)`.
+
+The callable takes the prepared job and the original request. It queues the
+job and returns a `ProcessRun` once the queue accepts it.
+
+```python
+from collections.abc import Callable
+
+ScheduleJob = Callable[[Job, ProcessRequest], ProcessRun]
+```
 
 ## Wraptile integration
 
 Expose a gavicore registry internally as `LocalService.executables`. Accept an `executables=` registry from extensions and adapt existing Python registry inputs to a live mapping of `WorkflowProcess` instances at the service boundary. Keep the existing `process_registry=` configuration path and Python authoring access during migration. The adapter resolves each workflow at lookup time so later decorator registrations are visible. Listing and describe operations read `entry.description`.
+
+When adapting a Python workflow, `LocalService` passes its bound scheduling
+method to the adapter. The method uses the service's configured worker pool.
+
+```python
+WorkflowProcess(workflow, schedule=self._schedule_python_job)
+```
 
 Keep the identity of a supplied Python registry even when it is empty.
 Registrations added after service construction must appear in subsequent
@@ -395,25 +232,26 @@ lookups.
 
 The execute route looks up the entry, allocates a unique service job ID, calls `submit(request, job_id=...)`, and stores the returned `ProcessRun` by job ID. Use an allocator that does not derive IDs from the current number of runs, since dismissal can remove entries. Job list, status, results, and dismissal operate on retained run handles. The HTTP layer keeps the existing not-found, invalid input, result-not-ready, failed and dismissed responses.
 
-The local adapter owns the future and publishes the completed status and results together. Threads run the prepared job. The scheduler gives spawned workers the service reference, workflow ID, original request and job ID so they can reconstruct the job and return status and results to the parent. Pool selection, configuration and worker import requirements remain part of the local implementation. Later status and result requests use the run handle even if the registry entry has changed.
+The local run adapter owns the future and publishes the completed status and
+results together. For a thread, `_schedule_python_job()` queues the prepared
+job. For a spawned worker, it queues the service reference, workflow ID,
+original request and job ID so the worker can reconstruct the job and return
+status and results to the parent. Later status and result requests use the
+run handle even if the registry entry has changed.
 
-### Submitting a process and retrieving results
+### Accepting or rejecting a submission
 
-The service uses the same submission and result flow for Python workflows and
-extension backends.
+Wraptile uses the same submission flow for Python workflows and extension
+backends. A rejected request creates no retained run.
 
 ```mermaid
 sequenceDiagram
     actor Client
-    participant Service as Wraptile service
-    participant Registry as ProcessRegistry
+    participant Service as Wraptile
     participant Process as ExecutableProcess
-    participant Run as ProcessRun
 
     Client->>Service: POST /processes/{id}/execution
-    Service->>Registry: Look up the process ID
-    Registry-->>Service: ExecutableProcess
-    Service->>Service: Allocate a job ID
+    Service->>Service: Look up process and allocate job ID
     Service->>Process: submit(request, job_id)
     alt Inputs rejected
         Process-->>Service: InvalidProcessRequest
@@ -421,59 +259,60 @@ sequenceDiagram
     else Accepted
         Process-->>Service: ProcessRun
         Service->>Service: Retain the run by job ID
-        Service->>Run: get_info()
-        Run-->>Service: JobInfo
         Service-->>Client: HTTP 201 with JobInfo
     end
+```
 
-    opt Client requests results for an accepted run
-        Client->>Service: GET /jobs/{jobId}/results
-        Service->>Service: Look up the retained run
-        Service->>Run: get_info()
-        Run-->>Service: JobInfo
-        alt Run succeeded
-            Service->>Run: get_results()
-            Run-->>Service: JobResults
-            Service-->>Client: JobResults
-        else Run is pending, failed, or dismissed
-            Service-->>Client: Error for the current job status
-        end
+### Retrieving results for a retained run
+
+The retained handle supplies both the status snapshot and the results.
+
+```mermaid
+sequenceDiagram
+    actor Client
+    participant Service as Wraptile
+    participant Run as ProcessRun
+
+    Client->>Service: GET /jobs/{jobId}/results
+    Service->>Service: Find run by job ID
+    Service->>Run: get_info()
+    Run-->>Service: JobInfo
+    alt Run succeeded
+        Service->>Run: get_results()
+        Run-->>Service: JobResults
+        Service-->>Client: JobResults
+    else Another job status
+        Service-->>Client: Error for the current status
     end
 ```
 
 ### Scheduling a local Python workflow
 
-`WorkflowProcess` prepares the job in Procodile. The local scheduler in
-Wraptile controls the pool, reconciles worker completion, and publishes the
-status and results through the run handle.
+For a valid request, `WorkflowProcess` prepares the job, then calls the method
+that Wraptile supplied when it created the adapter.
 
 ```mermaid
 sequenceDiagram
+    participant Service as LocalService
     participant Process as WorkflowProcess
-    participant Job as Procodile Job
-    participant Scheduler as Wraptile local scheduler
     participant Worker
-    participant Run as Local run adapter
+    participant Run as ProcessRun
 
-    Process->>Job: Job.create(workflow, request, job_id)
-    Job-->>Process: Prepared Python job
-    Process->>Scheduler: Submit the prepared job and original request
+    Service->>Process: Inject _schedule_python_job
+    Service->>Process: submit(request, job_id)
+    Process->>Process: Prepare Python job
+    Process->>Service: schedule(job, request)
     alt Thread pool
-        Scheduler->>Worker: Queue the prepared job
+        Service->>Worker: Queue the prepared job
     else Process pool
-        Scheduler->>Worker: Queue service reference, workflow ID, request, and job ID
+        Service->>Worker: Queue reference, IDs, and request
     end
-    Scheduler-->>Process: ProcessRun on acceptance
+    Service-->>Process: ProcessRun on acceptance
+    Process-->>Service: Return the run handle
 
-    alt Thread pool
-        Worker->>Job: Run the prepared job
-    else Spawned process
-        Worker->>Worker: Import the service and look up the workflow
-        Worker->>Job: Recreate and run the Python job
-    end
-    Job-->>Worker: Final status and any results
-    Worker-->>Scheduler: Worker completion
-    Scheduler->>Run: Publish final status and results together
+    Worker->>Worker: Run workflow
+    Worker-->>Service: Final status and any results
+    Service->>Run: Publish completion
 ```
 
 ## Appligator integration
@@ -488,10 +327,12 @@ forms and CLI options.
 
 `AirflowGenerator.resolve_source()` resolves installed registry names and
 `module:attribute` references to workflow definitions. Its
-`generate()` takes a `Mapping[str, Workflow]`. A generator that only needs
-descriptions could choose a `ProcessCatalog` as its source. Future EOAP
-package generation and CWL-to-Airflow generation can each define a source
-appropriate to the artifacts they produce.
+`generate()` takes a `Mapping[str, Workflow]`. It builds DAG parameters
+from the workflow's input descriptions. Workers resolve each step callable
+from the module and qualified name recorded in its DAG task. A generator
+that only needs descriptions could choose a `ProcessCatalog` as its source.
+Future EOAP package generation and CWL-to-Airflow generation can each define
+a source appropriate to the artifacts they produce.
 
 ## Migration from `main`
 
@@ -699,6 +540,9 @@ Switch EOAP status and results handlers to the run map. Keep the EOAP-specific d
 - **Gavicore** exercises registry and catalog typing with an implementation that needs no Python workflow types.
 - **Procodile** covers single-step and multi-step authoring, workflow lookup, live descriptions,
   legacy lookup and warnings, both registry reference forms, and CLI exit status on job failure.
+  Verify that valid input passes the prepared job and original request to the scheduling callable
+  and returns its run handle. Verify that invalid input raises `InvalidProcessRequest` before
+  calling it.
 - **Wraptile** covers describe, submit, status, results and dismissal through HTTP for Python
   jobs and for an executable registry supplied by an extension. Confirm HTTP 400 and no
   retained run on rejected input. Exercise unknown processes and jobs, pending results,
