@@ -1,6 +1,9 @@
 #  Copyright (c) 2025-2026 by the Eozilla team and contributors
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
+
+import ast
+import inspect
 import unittest
 
 from gavicore.models.core import ProcessDescription
@@ -36,6 +39,30 @@ class TestProcessRegistry(unittest.TestCase):
 
         self.first_step = first_step
         self.second_step = second_step
+
+    def test_process_is_alias_for_main(self):
+        self.assertIs(ProcessRegistry.process, ProcessRegistry.main)
+        self.assertTrue(ProcessRegistry.main.__doc__)
+        self.assertEqual(ProcessRegistry.process.__doc__, ProcessRegistry.main.__doc__)
+
+    def test_process_has_its_own_attribute_docstring(self):
+        [registry_class] = ast.parse(inspect.getsource(ProcessRegistry)).body
+        assert isinstance(registry_class, ast.ClassDef)
+        statements = registry_class.body
+
+        # An attribute docstring is a string literal immediately after its assignment.
+        for assignment, following in zip(statements, statements[1:], strict=False):
+            match assignment, following:
+                case (
+                    ast.Assign(targets=[ast.Name(id="process")]),
+                    ast.Expr(value=ast.Constant(value=str() as docstring)),
+                ):
+                    docstring = inspect.cleandoc(docstring)
+                    self.assertTrue(docstring)
+                    self.assertNotEqual(docstring, inspect.getdoc(ProcessRegistry.main))
+                    break
+        else:
+            self.fail("ProcessRegistry.process is missing its attribute docstring")
 
     def test_len_and_contains(self):
         self.assertEqual(len(self.registry), 1)
