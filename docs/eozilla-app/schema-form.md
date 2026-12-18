@@ -175,7 +175,7 @@ Recognized UI hints currently include:
 - `maximum`
 - `step`
 - `separator`
-- `map-layers`
+- `map`
 
 Examples:
 
@@ -319,7 +319,7 @@ Supported mappings:
 - `format: date`: Mantine `DatePickerInput`
 - `format: time`: Mantine `TimeInput`
 - `format: date-time`: Mantine `DateTimePicker`
-- `widget: map`: custom `MapField` for WKT polygon and multipolygon editing
+- `widget: map` or `x-ui-map`: custom `MapField` for WKT polygon and multipolygon editing
 
 Date/time behavior:
 
@@ -343,8 +343,8 @@ Supported modes:
 
 - separator-based text input for primitive non-enum item arrays
 - explicit array editor for `widget: editor`
-- bbox map editor for arrays of exactly four numbers with `widget: map` or
-  `format: bbox`. An explicit widget hint takes precedence over the format.
+- bbox map editor for arrays of exactly four numbers with `widget: map`,
+  `x-ui-map`, or `format: bbox` without a widget hint
 
 Input mode behavior:
 
@@ -443,42 +443,48 @@ This is important: `allOf` is supported, but not as a full JSON Schema merger.
 
 File: `src/components/schema-form/MapField.tsx`
 
-The OpenLayers map editor supports two input types:
+The OpenLayers map editor supports two input types.
 
-- A string with `x-ui-widget: map` stores a `POLYGON` or `MULTIPOLYGON` as WKT
-  in `EPSG:4326`. Users can draw a rectangle or polygon, drag vertices of an
-  existing geometry, or clear the value to `""`.
-- An array of numbers with `minItems` and `maxItems` both set to `4` and with
-  `format: bbox` or `x-ui-widget: map` stores `[minLon, minLat, maxLon, maxLat]`
-  in `EPSG:4326`. Users can draw a rectangle or reset the field to `[0, 0, 0, 0]`.
+- A string with `x-ui-map` or `x-ui-widget: map` stores a `POLYGON` or
+  `MULTIPOLYGON` as WKT in `EPSG:4326`. Users can draw a rectangle or polygon,
+  drag vertices of an existing geometry, or clear the value to `""`.
+- An array of numbers with `minItems` and `maxItems` both set to `4` stores
+  `[minLon, minLat, maxLon, maxLat]` in `EPSG:4326`. Use `x-ui-map`,
+  `x-ui-widget: map`, or `format: bbox` without a widget hint. Users can draw a
+  rectangle or reset the field to `[0, 0, 0, 0]`.
   A zero-area bbox represents an empty field.
 
-The basemap follows Mantine's light or dark color scheme.
+An `x-ui-map` object selects the map editor and takes precedence over any
+`x-ui-widget` hint on the same input. It accepts an optional `layers` property.
+Future options could include `initialView` for the starting viewport and
+`basemap` for the background layer. The basemap currently follows Mantine's light
+or dark color scheme.
 
 #### Reference and selectable layers
 
-Add `x-ui-map-layers` to either input schema to display GeoJSON overlays. For
-example, a WKT input can offer administrative areas for selection while showing
-monitoring stations for context.
+Set `x-ui-map.layers` on either input schema to display GeoJSON overlays. A WKT
+input can offer administrative areas for selection while showing monitoring
+stations for context.
 
 ```json
 {
   "type": "string",
   "format": "wkt",
-  "x-ui-widget": "map",
-  "x-ui-map-layers": [
-    {
-      "title": "Administrative areas",
-      "type": "geojson",
-      "url": "https://maps.example.org/areas.geojson",
-      "selectable": true
-    },
-    {
-      "title": "Monitoring stations",
-      "type": "geojson",
-      "url": "https://maps.example.org/stations.geojson"
-    }
-  ]
+  "x-ui-map": {
+    "layers": [
+      {
+        "title": "Administrative areas",
+        "type": "geojson",
+        "url": "https://maps.example.org/areas.geojson",
+        "selectable": true
+      },
+      {
+        "title": "Monitoring stations",
+        "type": "geojson",
+        "url": "https://maps.example.org/stations.geojson"
+      }
+    ]
+  }
 }
 ```
 
