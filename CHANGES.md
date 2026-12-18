@@ -89,8 +89,8 @@
 
 ### Other Changes
 
-- Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm 
-  integration for Windows OS.
+- Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
+  for Windows OS.
 - Added `./.github/CODEOWNERS` file.
 - Updated dependency `authlib >=1.9.1,<2` (was `>=1.8,<1.9`) to pick up
   security fixes, including CVE-2026-96760.
