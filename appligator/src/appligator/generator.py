@@ -3,15 +3,20 @@
 #  https://opensource.org/license/apache-2-0.
 
 from abc import ABC, abstractmethod
-from typing import Generic, ParamSpec
+from typing import Generic
 
 from procodile import ProcessRegistry
 
-P = ParamSpec("P")
+from .config import ConfigT
 
 
-class Generator(ABC, Generic[P]):
-    """Generate artifacts from a process registry and generator-specific options."""
+class Generator(ABC, Generic[ConfigT]):
+    """Generate artifacts from a process registry and typed configuration."""
+
+    @property
+    @abstractmethod
+    def config_type(self) -> type[ConfigT]:
+        """Return the configuration model class for this generator."""
 
     # noinspection PyMethodMayBeStatic
     def resolve_registry(self, reference: str) -> ProcessRegistry:
@@ -23,8 +28,5 @@ class Generator(ABC, Generic[P]):
         return ProcessRegistry.resolve_reference(reference)
 
     @abstractmethod
-    def generate(
-        self, registry: ProcessRegistry, /, *args: P.args, **kwargs: P.kwargs
-    ) -> None:
-        """Generate artifacts from an already resolved registry."""
-
+    def generate(self, registry: ProcessRegistry, /, config: ConfigT) -> None:
+        """Generate artifacts from a resolved registry and validated configuration."""

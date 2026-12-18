@@ -5,18 +5,24 @@
 import json
 import tempfile
 from pathlib import Path
+from typing import Annotated
 from unittest import TestCase
 from unittest.mock import patch
 
 import pytest
+import typer
+from pydantic import Field
 from rich.text import Text
 from typer import Context
 from typer.core import TyperGroup
 from typer.main import get_command
 from typer.testing import CliRunner
 
-from appligator import __version__
+from appligator import Generator, GeneratorConfig, __version__
+from appligator.airflow.config import AirflowConfig
+from appligator.airflow.generator import AirflowGenerator
 from appligator.cli import cli
+from appligator.config import CliInput
 from procodile import ProcessRegistry
 from procodile.cli import new_cli
 
@@ -33,38 +39,45 @@ from typing import Annotated
 
 import typer
 
-from appligator import Generator
+from pydantic import Field
+
+from appligator import Generator, GeneratorConfig
+from appligator.config import CliInput
 from procodile import ProcessRegistry
 
 registry = ProcessRegistry()
 
 
-class ExampleGenerator(Generator[...]):
+class ExampleConfig(GeneratorConfig):
+    label: Annotated[str, typer.Argument()]
+    count: int = Field(default=1, ge=1, description="Number of files.")
+    settings: Annotated[dict[str, int], CliInput(None)] = Field(default_factory=dict)
+
+
+class ExampleGenerator(Generator[ExampleConfig]):
     '''
     Generate example output from a registry.
     Print one line containing the count and label.
     '''
 
-    def generate(
-        self,
-        processes: ProcessRegistry,
-        /,
-        label: str,
-        *,
-        count: Annotated[int, typer.Option(min=1)] = 1,
-    ) -> None:
+    config_type = ExampleConfig
+
+    def generate(self, processes: ProcessRegistry, /, config: ExampleConfig) -> None:
         '''Print the requested count and label.'''
         assert processes is registry
-        typer.echo(f'Generated {count} {label}')
+        assert isinstance(config, ExampleConfig)
+        typer.echo(f'Generated {config.count} {config.label}')
 
 
-class CustomGenerator(Generator[[]]):
+class CustomGenerator(Generator[GeneratorConfig]):
+    config_type = GeneratorConfig
+
     def resolve_registry(self, reference: str) -> ProcessRegistry:
         if reference == "custom-reference":
             return registry
         raise ValueError(f"Unknown custom registry: {reference}")
 
-    def generate(self, processes: ProcessRegistry, /) -> None:
+    def generate(self, processes: ProcessRegistry, /, config: GeneratorConfig) -> None:
         assert processes is registry
         typer.echo("Used the custom registry")
 
@@ -97,22 +110,10 @@ custom = CustomGenerator()
 
 
 @pytest.mark.usefixtures("installed_generator")
-def test_generator_listing_and_typed_options():
+def test_generator_typed_options():
     with patch("appligator.cli.load_extension", side_effect=AssertionError):
         assert runner.invoke(cli, ["--help"]).exit_code == 0
         assert runner.invoke(cli, ["--version"]).exit_code == 0
-
-    listing = runner.invoke(cli, ["generate", "--help"])
-    assert listing.exit_code == 0, listing.exception
-    listing_text = Text.from_ansi(listing.output).plain
-    assert any(
-        "example" in line and "Generate example output from a registry." in line
-        for line in listing_text.splitlines()
-    )
-    assert "Print one line" not in listing_text
-    for name in ("broken", "custom", "duplicate", "invalid"):
-        assert name in listing_text
-    assert "--dags-folder" not in listing_text
 
     help_result = runner.invoke(cli, ["generate", "example", "--help"])
     assert help_result.exit_code == 0, help_result.exception
@@ -123,6 +124,8 @@ def test_generator_listing_and_typed_options():
     )
     assert "Print the requested count and label." not in help_text
     assert "--count" in help_text
+    assert "Number of files." in help_text
+    assert "--settings" not in help_text
     assert "--dags-folder" not in help_text
 
     args = ["generate", "example", "test_appligator_generator:registry", "files"]
@@ -132,6 +135,182 @@ def test_generator_listing_and_typed_options():
     assert runner.invoke(cli, [*args, "--count", "0"]).exit_code == 2
 
 
+@pytest.mark.usefixtures("installed_generator")
+def test_generator_config_file_and_cli_overrides(tmp_path: Path):
+    path = tmp_path / "example.yaml"
+    path.write_text(
+        "label: reports\ncount: 3\nsettings: {layout: 1}\n", encoding="utf-8"
+    )
+    args = [
+        "generate",
+        "example",
+        "test_appligator_generator:registry",
+        "--config-file",
+        str(path),
+    ]
+
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 0, result.exception
+    assert result.output == "Generated 3 reports\n"
+
+    result = runner.invoke(cli, [*args, "--count", "2", "files"])
+    assert result.exit_code == 0, result.exception
+    assert result.output == "Generated 2 files\n"
+
+    path.write_text("label: reports\nunknown: value\n", encoding="utf-8")
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 2
+    output = Text.from_ansi(result.output).plain
+    assert "--config-file" in output
+    assert "Extra inputs are not permitted" in output
+
+
+def _run_generator(
+    config_model: type[GeneratorConfig], *args: str, env: dict[str, str] | None = None
+):
+    class ConfigGenerator(Generator[GeneratorConfig]):
+        config_type = config_model
+
+        def resolve_registry(self, reference: str) -> ProcessRegistry:
+            assert reference == "test-registry"
+            return ProcessRegistry()
+
+        def generate(self, registry: ProcessRegistry, /, config: GeneratorConfig):
+            typer.echo(config.model_dump_json())
+
+    with patch("appligator.cli.load_extension", return_value=ConfigGenerator()):
+        return runner.invoke(
+            cli, ["generate", "example", "test-registry", *args], env=env
+        )
+
+
+@pytest.mark.parametrize(
+    "label_args, expected_label",
+    [
+        ((), "from YAML"),
+        (("--label", ""), "from YAML"),
+        (("--label", "from CLI"), "FROM CLI"),
+    ],
+    ids=["omitted", "empty", "supplied"],
+)
+def test_generator_option_callback_respects_yaml(
+    tmp_path: Path, label_args: tuple[str, ...], expected_label: str
+):
+    def format_label(value: str | None) -> str | None:
+        if value is None:
+            return "CALLBACK DEFAULT"
+        return value.upper() or None
+
+    class Config(GeneratorConfig):
+        label: Annotated[str, typer.Option(callback=format_label)] = "default"
+
+    path = tmp_path / "settings.yaml"
+    path.write_text("label: from YAML\n", encoding="utf-8")
+    result = _run_generator(Config, "--config-file", str(path), *label_args)
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.output) == {"label": expected_label}
+
+
+@pytest.mark.parametrize("use_file", [False, True])
+def test_generator_cli_overrides_aliased_field(tmp_path: Path, use_file: bool):
+    class Config(GeneratorConfig):
+        output_folder: str = Field(alias="outputFolder")
+
+    args: tuple[str, ...] = ()
+    if use_file:
+        path = tmp_path / "settings.yaml"
+        path.write_text("outputFolder: from YAML\n", encoding="utf-8")
+        args = ("--config-file", str(path))
+
+    result = _run_generator(Config, *args, "--output-folder", "from CLI")
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.output) == {"output_folder": "from CLI"}
+
+
+def test_generator_fields_can_share_appligator_parameter_names(tmp_path: Path):
+    class Config(GeneratorConfig):
+        process_registry_spec: str
+        version: str
+        config_file: bool = True
+
+    result = _run_generator(Config, "--help")
+    assert result.exit_code == 0, result.exception
+    output = Text.from_ansi(result.output).plain
+    for option in ("--version", "--generator-version", "--config-file"):
+        assert option in output
+
+    path = tmp_path / "settings.yaml"
+    path.write_text("version: from YAML\n", encoding="utf-8")
+    result = _run_generator(
+        Config,
+        "--config-file",
+        str(path),
+        "--process-registry-spec",
+        "field value",
+        "--generator-version",
+        "from CLI",
+        "--no-generator-config-file",
+    )
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.output) == {
+        "process_registry_spec": "field value",
+        "version": "from CLI",
+        "config_file": False,
+    }
+    result = _run_generator(Config, "--version")
+    assert result.exit_code == 0, result.exception
+    assert result.output == __version__ + "\n"
+
+
+def test_generator_custom_option_cannot_shadow_appligator_flag():
+    class Config(GeneratorConfig):
+        app_version: Annotated[str, typer.Option("--version")] = "default"
+
+    result = _run_generator(Config, "--help")
+    assert result.exit_code == 2
+    assert "--version is reserved by Appligator" in Text.from_ansi(result.output).plain
+
+    completion = _run_generator(
+        Config,
+        env={
+            "_APPLIGATOR_COMPLETE": "complete_bash",
+            "COMP_WORDS": "appligator generate example --",
+            "COMP_CWORD": "3",
+        },
+    )
+    assert completion.exit_code == 0, completion.exception
+    assert completion.output.splitlines() == ["--help"]
+
+
+def test_generator_cli_converter_reports_invalid_value():
+    class Config(GeneratorConfig):
+        number: Annotated[int, CliInput(str, int), typer.Option("--item-count")]
+
+    result = _run_generator(Config, "--item-count", "bogus")
+    assert result.exit_code == 2
+    output = Text.from_ansi(result.output).plain
+    assert "Invalid value for '--item-count'" in output
+    assert "bogus" in output
+
+
+@pytest.mark.usefixtures("installed_generator")
+@pytest.mark.parametrize("command", ["generate", "generator"])
+def test_generator_listing(command: str):
+    listing = runner.invoke(cli, [command, "--help"])
+    assert listing.exit_code == 0, listing.exception
+    listing_text = Text.from_ansi(listing.output).plain
+    assert f" {command} [OPTIONS] GENERATOR [ARGS]..." in listing_text
+    assert any(
+        "example" in line and "Generate example output from a registry." in line
+        for line in listing_text.splitlines()
+    )
+    assert "Print one line" not in listing_text
+    for name in ("broken", "custom", "duplicate", "invalid"):
+        assert name in listing_text
+    assert "Generate Airflow 3+ DAGs from the given process registry." in listing_text
+    assert "--dags-folder" not in listing_text
+
+
 def test_airflow_help_uses_generator_description():
     result = runner.invoke(cli, ["generate", "airflow", "--help"])
     assert result.exit_code == 0, result.exception
@@ -139,6 +318,81 @@ def test_airflow_help_uses_generator_description():
     assert "Generate Airflow 3+ DAGs from the given process registry." in help_text
     assert "Generate various application formats from your processes." not in help_text
     assert "--dags-folder" in help_text
+
+
+@pytest.fixture
+def airflow_registry() -> ProcessRegistry:
+    registry = ProcessRegistry()
+
+    @registry.main(id="example")
+    def example(value: int) -> int:
+        return value
+
+    return registry
+
+
+def test_airflow_generate_with_typed_config(
+    tmp_path: Path, airflow_registry: ProcessRegistry
+):
+    generator = AirflowGenerator()
+    config = generator.config_type(
+        dags_folder=tmp_path / "dags",
+        image_name="example:typed",
+        dag_name="typed_dag",
+        secret_names=["typed-secret"],
+        cpu_request="500m",
+    )
+    assert isinstance(config, AirflowConfig)
+    generator.generate(airflow_registry, config=config)
+    source = (config.dags_folder / "typed_dag.py").read_text(encoding="utf-8")
+    assert 'image="example:typed"' in source
+    assert "typed-secret" in source
+    assert "500m" in source
+
+
+@pytest.mark.parametrize(
+    "file_skip_build, build_flags, expect_build",
+    [
+        ("false", (), True),
+        ("false", ("--skip-build",), False),
+        ("true", ("--no-skip-build",), True),
+    ],
+)
+def test_airflow_config_file_controls_output_and_build(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    airflow_registry: ProcessRegistry,
+    file_skip_build: str,
+    build_flags: tuple[str, ...],
+    expect_build: bool,
+):
+    monkeypatch.chdir(tmp_path)
+    config_file = tmp_path / "airflow.yaml"
+    config_file.write_text(
+        f"dags_folder: dags\nskip_build: {file_skip_build}\n", encoding="utf-8"
+    )
+    with (
+        patch.object(
+            ProcessRegistry, "resolve_reference", return_value=airflow_registry
+        ),
+        patch(
+            "appligator.airflow.gen_image.gen_image", return_value="example:built"
+        ) as build,
+    ):
+        result = runner.invoke(
+            cli,
+            [
+                "generate",
+                "airflow",
+                "example",
+                "--config-file",
+                str(config_file),
+                *build_flags,
+            ],
+        )
+    assert result.exit_code == 0, result.exception
+    assert build.called is expect_build
+    assert (tmp_path / "dags" / "example.py").is_file()
 
 
 @pytest.mark.usefixtures("installed_generator")
@@ -214,13 +468,14 @@ def test_shell_completion_recovers_from_generator_load_error():
     assert result.output.splitlines() == ["--help"]
 
 
-def test_legacy_registry_named_generate(tmp_path: Path):
+@pytest.mark.parametrize("name", ["generate", "generator"])
+def test_legacy_registry_named_like_a_command(tmp_path: Path, name: str):
     with patch.object(
         ProcessRegistry, "resolve_reference", return_value=ProcessRegistry()
     ) as resolve:
-        result = runner.invoke(cli, ["--dags-folder", str(tmp_path), "--", "generate"])
+        result = runner.invoke(cli, ["--dags-folder", str(tmp_path), "--", name])
     assert result.exit_code == 0, result.exception
-    resolve.assert_called_once_with("generate")
+    resolve.assert_called_once_with(name)
 
 
 @pytest.mark.parametrize("reference", [[], ["unknown-registry"]])

@@ -2,8 +2,9 @@
 
 Generate various application formats from your processes.
 
-Use `generate --help` to list installed generators. Passing a process
-registry directly selects Airflow for compatibility with existing commands.
+Use `generator --help` or `generate --help` to list installed generators.
+Passing a process registry directly selects Airflow for compatibility with
+existing commands.
 
 **Usage**:
 
@@ -21,6 +22,7 @@ $ appligator [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `generate`: Generate artifacts with an installed...
+* `generator`: Generate artifacts with an installed...
 
 ## `appligator generate`
 
@@ -46,6 +48,36 @@ $ appligator generate [OPTIONS] GENERATOR [ARGS]...
 
 ```console
 $ appligator generate airflow [OPTIONS]
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+## `appligator generator`
+
+Generate artifacts with an installed generator.
+
+**Usage**:
+
+```console
+$ appligator generator [OPTIONS] GENERATOR [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `airflow`: Generate Airflow 3+ DAGs from the given process registry.
+
+### `appligator generator airflow`
+
+**Usage**:
+
+```console
+$ appligator generator airflow [OPTIONS]
 ```
 
 **Options**:
