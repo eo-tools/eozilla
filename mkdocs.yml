@@ -62,6 +62,7 @@ nav:
       - Service Providers: eozilla-app/service-provider.md
       - Schema Forms: eozilla-app/schema-form.md
       - Dynamic Expressions: eozilla-app/dynamic-expressions.md
+  - Execution interfaces (draft): process-execution-spec.md
   - Contributing: contributing.md
 
 theme:
