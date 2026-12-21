@@ -454,6 +454,10 @@ The OpenLayers map editor supports two input types.
   rectangle or reset the field to `[0, 0, 0, 0]`.
   A zero-area bbox represents an empty field.
 
+When first displayed or when the value changes outside the map, the map fits a
+region three times the width and height of the value's bounds, centered on the
+value. Drawing, editing, and picking keep the current view.
+
 An `x-ui-map` object selects the map editor and takes precedence over any
 `x-ui-widget` hint on the same input. It accepts an optional `layers` property.
 Future options could include `initialView` for the starting viewport and

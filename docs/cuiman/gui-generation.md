@@ -238,6 +238,10 @@ array. It takes precedence over any `x-ui-widget` hint on the same input. Use
 Set `selectable: true` on a layer to let users pick a feature and use its WKT
 geometry or bounding box as the input value.
 
+The map fits three times the width and height of the value's bounds on first
+display and after changes made outside the map. Drawing, editing, and picking
+keep the current view.
+
 ```yaml
 type: array
 format: bbox
