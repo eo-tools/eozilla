@@ -63,6 +63,8 @@ appligator generate airflow my_app.processes:registry \
 ```
 
 The existing `appligator my_app.processes:registry` form also selects Airflow.
+Run `appligator generator --help` or `appligator generate --help` to list installed
+generators with a short description of each.
 Run `appligator generate airflow --help` for the supported options.
 
 For each process in the registry, Appligator writes a standalone Python DAG
@@ -89,32 +91,50 @@ and how the build happens (e.g. in a CI pipeline).
 
 ## Registering a generator
 
-Subclass `appligator.Generator` and export an instance. The first parameter of
-`generate` after `self` receives the resolved `ProcessRegistry`. Declare any
-additional CLI arguments and options with Typer and accept them as keywords.
+Subclass `appligator.GeneratorConfig` to define the generator's settings.
+Declare that model as `config_type` and implement `generate(registry, config)`.
+Appligator reads `--config-file` as YAML and validates the merged settings using
+the selected generator's model before calling `generate`.
+
+Appligator derives flags and their help text from the config fields and their
+descriptions. For example, `output_folder` becomes `--output-folder`.
+Use `Annotated` with `typer.Option` or `typer.Argument` to customize names,
+parsing, or positional arguments. Use `CliInput` from `appligator.config` when
+a field needs a different CLI input type. For example, Airflow's node selector
+accepts repeated `key=value` strings and converts them to a dictionary.
+`CliInput(None)` keeps a field available in YAML and Python only.
+Appligator provides the process registry argument, `--config-file`, and
+`--version` for every generator. Explicit command-line arguments, configured
+environment variables (`typer.Option(envvar=...)`), and interactive prompt values
+override YAML settings. Command-line values take precedence over environment
+variables. If no explicit value or YAML setting is provided, the model default
+applies.
+Generator fields called `config_file` or `version` get `--generator-config-file`
+or `--generator-version` by default. Custom option names must leave
+`--config-file` and `--version` available for Appligator.
 
 ```python
-from typing import Annotated
+from pydantic import Field
 
-import typer
-
-from appligator import Generator
+from appligator import Generator, GeneratorConfig
 from procodile import ProcessRegistry
 
 
-class ListProcesses(Generator[...]):
+class ListProcessesConfig(GeneratorConfig):
+    prefix: str = Field(default="", description="Filter by process ID prefix.")
+
+
+class ListProcesses(Generator[ListProcessesConfig]):
     """List processes in the registry."""
 
+    config_type = ListProcessesConfig
+
     def generate(
-        self,
-        registry: ProcessRegistry,
-        /,
-        *,
-        prefix: Annotated[str, typer.Option()] = "",
+        self, registry: ProcessRegistry, /, config: ListProcessesConfig
     ) -> None:
         for process_id in registry:
-            if process_id.startswith(prefix):
-                typer.echo(process_id)
+            if process_id.startswith(config.prefix):
+                print(process_id)
 
 
 generator = ListProcesses()
@@ -127,9 +147,11 @@ Register the instance in the generator package's `pyproject.toml`.
 list-processes = "my_package.cli:generator"
 ```
 
-To migrate a function-based entry point, move the function into a
-`Generator.generate` method, accept a resolved registry as its first argument
-after `self`, and point the entry point to an instance of the class.
+To migrate an existing generator, move the generation settings into a
+`GeneratorConfig` subclass and declare its type on the generator. Move any
+Typer annotations to the corresponding config fields and read settings from the
+config object in `generate`. The entry point continues to export a generator
+instance.
 
 After installing the package, `appligator generate --help` lists
 `list-processes` with the first line of its class docstring. Run
@@ -222,6 +244,8 @@ versioned YAML file rather than spelling them out on the command line every time
 Create an `appligator-config.yaml` next to your workflow code:
 
 ```yaml
+dags_folder: dags
+skip_build: true
 image_name: myrepo/myimage:latest
 dag_name: my_workflow
 
@@ -271,3 +295,7 @@ appligator my_app.processes:registry \
 
 All fields in the config file are optional. An empty file (or a file
 containing only `{}`) is valid and simply means "no defaults".
+
+In Python, construct an `AirflowConfig` from `appligator.airflow.config`
+or pass its class to `appligator.config.load_config(path, AirflowConfig)`.
+Pass the resulting model to `AirflowGenerator.generate(registry, config)`.

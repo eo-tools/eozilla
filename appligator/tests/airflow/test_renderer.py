@@ -2,6 +2,7 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+import ast
 import unittest
 
 from appligator.airflow.handlers.base_handler import OperatorHandler
@@ -43,6 +44,17 @@ class TestRenderDagParams(unittest.TestCase):
 
         self.assertIn("\"id\": Param(default='abc', type='string')", result)
         self.assertIn("\"count\": Param(default=3, type='integer')", result)
+
+    def test_render_dag_params_with_non_identifier_schema_keys(self):
+        schema = {"type": "string", "x-ui-widget": "map", "class": "advanced"}
+        result = render_dag_params({"geometry": schema})
+
+        parsed = ast.parse(f"{{\n{result}\n}}", mode="eval")
+        assert isinstance(parsed.body, ast.Dict)
+        call = parsed.body.values[0]
+        assert isinstance(call, ast.Call)
+        self.assertIsNone(call.keywords[0].arg)
+        self.assertEqual(ast.literal_eval(call.keywords[0].value), schema)
 
 
 class TestRenderDagOpen(unittest.TestCase):

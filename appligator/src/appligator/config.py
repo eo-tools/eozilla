@@ -2,80 +2,117 @@
 #  Permissions are hereby granted under the terms of the Apache 2.0 License:
 #  https://opensource.org/license/apache-2-0.
 
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, AliasPath, BaseModel, ConfigDict
+from pydantic_core import PydanticUndefined
 
-from appligator.airflow.models import ConfigMapMount, PvcMount, Toleration
 
+class GeneratorConfig(BaseModel):
+    """Base model for the settings declared by an Appligator generator."""
 
-class AppligatorConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    """
-    Configuration for the appligator CLI, loadable from a YAML file.
 
-    All fields are optional. CLI flags take precedence over values set here;
-    this file provides defaults that would otherwise require many flags to be
-    repeated on every invocation.
 
-    Example appligator-config.yaml:
+@dataclass(frozen=True)
+class CliInput:
+    """Provide an alternate CLI input type and optional conversion for a field.
 
-        image_name: myrepo/myimage:latest
-        dag_name: my_workflow
-        secret_names:
-          - s2gos-credentials
-        cpu_request: 500m
-        memory_request: 1Gi
-        cpu_limit: "1"
-        memory_limit: 2Gi
-        pvc_mounts:
-          - name: s2gos-output
-            claim_name: s2gos-output-pvc
-            mount_path: /mnt/s2gos-output
-        config_map_mounts:
-          - name: s2gos-settings
-            config_map_name: s2gos-settings
-            mount_path: /opt/pixi/s2gos_settings.yaml
-            sub_path: s2gos_settings.yaml
-        node_selector:
-          pool: airflow-workers-big
-        tolerations:
-          - key: airflow/component
-            operator: Equal
-            value: worker
-            effect: NoSchedule
+    Set the annotation to None to expose a field through YAML and Python only.
     """
 
-    image_name: str | None = None
-    dag_name: str | None = None
-    secret_names: list[str] = Field(default_factory=list)
-    cpu_request: str | None = None
-    memory_request: str | None = None
-    cpu_limit: str | None = None
-    memory_limit: str | None = None
-    pvc_mounts: list[PvcMount] = Field(default_factory=list)
-    config_map_mounts: list[ConfigMapMount] = Field(default_factory=list)
-    node_selector: dict[str, str] = Field(default_factory=dict)
-    tolerations: list[Toleration] = Field(default_factory=list)
+    annotation: object
+    convert: Callable[[Any], object] | None = None
 
 
-def load_config(path: Path) -> AppligatorConfig:
-    """Load an AppligatorConfig from a YAML file.
+ConfigT = TypeVar("ConfigT", bound=GeneratorConfig)
+"""The concrete configuration model of a generator."""
 
-    Args:
-        path: Path to the YAML config file.
 
-    Returns:
-        A validated AppligatorConfig instance.
+def _replace_at_path(data: object, path: list[str | int], value: object) -> object:
+    if not path:
+        return value
 
-    Raises:
-        FileNotFoundError: If the file does not exist.
-        ValueError: If the file contains invalid YAML or unknown fields.
-    """
-    import yaml
+    key, *remaining_path = path
+    if isinstance(key, int) and not isinstance(data, dict):
+        items = list(data) if isinstance(data, list) else []
+        if key < -len(items):
+            items[:0] = [None] * (-key - len(items))
+        elif key >= len(items):
+            items.extend([None] * (key + 1 - len(items)))
+        items[key] = _replace_at_path(items[key], remaining_path, value)
+        return items
 
-    if not path.exists():
-        raise FileNotFoundError(f"Config file not found: {path}")
+    mapping = dict(data) if isinstance(data, dict) else {}
+    mapping[key] = _replace_at_path(mapping.get(key), remaining_path, value)
+    return mapping
 
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return AppligatorConfig.model_validate(data or {})
+
+def _apply_override(
+    data: dict[str | int, object],
+    config_type: type[GeneratorConfig],
+    name: str,
+    value: object,
+) -> None:
+    field = config_type.model_fields.get(name)
+    if (
+        field is None
+        or field.validation_alias is None
+        or config_type.model_config.get("validate_by_alias") is False
+    ):
+        data[name] = value
+        return
+
+    alias = field.validation_alias
+    choices = alias.choices if isinstance(alias, AliasChoices) else [alias]
+    paths = [
+        AliasPath(choice) if isinstance(choice, str) else choice for choice in choices
+    ]
+    if config_type.model_config.get(
+        "validate_by_name", config_type.model_config.get("populate_by_name", False)
+    ):
+        paths.append(AliasPath(name))
+
+    # Use the same input path as Pydantic would use for the YAML value.
+    path = next(
+        (
+            path
+            for path in paths
+            if path.search_dict_for_path(data) is not PydanticUndefined
+        ),
+        paths[0],
+    )
+    key, *remaining_path = path.path
+    data[key] = _replace_at_path(data.get(key), remaining_path, value)
+
+
+def load_config(
+    path: Path | None,
+    config_type: type[ConfigT],
+    *,
+    overrides: Mapping[str, object] | None = None,
+) -> ConfigT:
+    """Validate settings from optional YAML with overrides keyed by model field name."""
+    data: dict[str | int, object] = {}
+    if path is not None:
+        import yaml
+
+        if not path.exists():
+            raise FileNotFoundError(f"Config file not found: {path}")
+
+        try:
+            loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except yaml.YAMLError as error:
+            raise ValueError(f"Invalid YAML in {path}: {error}") from error
+
+        if loaded is not None:
+            if not isinstance(loaded, dict):
+                raise ValueError(f"Config file must contain a YAML mapping: {path}")
+            data = loaded
+
+    for name, value in (overrides or {}).items():
+        _apply_override(data, config_type, name, value)
+    return config_type.model_validate(data)

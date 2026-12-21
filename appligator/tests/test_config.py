@@ -6,8 +6,10 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from pydantic import AliasChoices, AliasPath, ConfigDict, Field, ValidationError
 
-from appligator.config import AppligatorConfig, load_config
+from appligator.airflow.config import AirflowConfig
+from appligator.config import GeneratorConfig, load_config
 
 
 def _write(tmp_path: Path, content: str) -> Path:
@@ -19,16 +21,16 @@ def _write(tmp_path: Path, content: str) -> Path:
 class TestLoadConfig:
     def test_empty_file_returns_defaults(self, tmp_path):
         p = _write(tmp_path, "")
-        cfg = load_config(p)
-        assert cfg == AppligatorConfig()
+        cfg = load_config(p, AirflowConfig)
+        assert cfg == AirflowConfig()
 
     def test_image_name(self, tmp_path):
         p = _write(tmp_path, "image_name: myrepo/myimage:1.0")
-        assert load_config(p).image_name == "myrepo/myimage:1.0"
+        assert load_config(p, AirflowConfig).image_name == "myrepo/myimage:1.0"
 
     def test_dag_name(self, tmp_path):
         p = _write(tmp_path, "dag_name: my_dag")
-        assert load_config(p).dag_name == "my_dag"
+        assert load_config(p, AirflowConfig).dag_name == "my_dag"
 
     def test_secret_names(self, tmp_path):
         p = _write(
@@ -39,7 +41,7 @@ class TestLoadConfig:
               - secret-b
         """,
         )
-        assert load_config(p).secret_names == ["secret-a", "secret-b"]
+        assert load_config(p, AirflowConfig).secret_names == ["secret-a", "secret-b"]
 
     def test_resource_fields(self, tmp_path):
         p = _write(
@@ -51,7 +53,7 @@ class TestLoadConfig:
             memory_limit: 4Gi
         """,
         )
-        cfg = load_config(p)
+        cfg = load_config(p, AirflowConfig)
         assert cfg.cpu_request == "500m"
         assert cfg.memory_request == "1Gi"
         assert cfg.cpu_limit == "2"
@@ -67,7 +69,7 @@ class TestLoadConfig:
                 mount_path: /mnt/data
         """,
         )
-        cfg = load_config(p)
+        cfg = load_config(p, AirflowConfig)
         assert len(cfg.pvc_mounts) == 1
         pvc = cfg.pvc_mounts[0]
         assert pvc.name == "my-vol"
@@ -84,7 +86,7 @@ class TestLoadConfig:
                 mount_path: /etc/config
         """,
         )
-        cfg = load_config(p)
+        cfg = load_config(p, AirflowConfig)
         cm = cfg.config_map_mounts[0]
         assert cm.name == "my-cm"
         assert cm.config_map_name == "app-config"
@@ -102,7 +104,7 @@ class TestLoadConfig:
                 sub_path: settings.yaml
         """,
         )
-        cm = load_config(p).config_map_mounts[0]
+        cm = load_config(p, AirflowConfig).config_map_mounts[0]
         assert cm.sub_path == "settings.yaml"
 
     def test_full_config(self, tmp_path):
@@ -128,7 +130,7 @@ class TestLoadConfig:
                 sub_path: s2gos_settings.yaml
         """,
         )
-        cfg = load_config(p)
+        cfg = load_config(p, AirflowConfig)
         assert cfg.image_name == "myrepo/myimage:latest"
         assert cfg.dag_name == "my_workflow"
         assert cfg.secret_names == ["s2gos-credentials"]
@@ -137,9 +139,58 @@ class TestLoadConfig:
 
     def test_missing_file_raises(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="Config file not found"):
-            load_config(tmp_path / "nonexistent.yaml")
+            load_config(tmp_path / "nonexistent.yaml", AirflowConfig)
 
     def test_unknown_field_raises(self, tmp_path):
         p = _write(tmp_path, "not_a_real_field: oops")
-        with pytest.raises(Exception):
-            load_config(p)
+        with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+            load_config(p, AirflowConfig)
+
+    @pytest.mark.parametrize(
+        "content, message",
+        [("[", "Invalid YAML"), ("[]", "must contain a YAML mapping")],
+    )
+    def test_invalid_file_raises(self, tmp_path, content, message):
+        with pytest.raises(ValueError, match=message):
+            load_config(_write(tmp_path, content), GeneratorConfig)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "outputFolder: from YAML",
+        "output: {folders: [first, from YAML]}",
+        "output_folder: from YAML",
+    ],
+)
+def test_override_replaces_the_alias_used_in_yaml(tmp_path: Path, content: str):
+    class Config(GeneratorConfig):
+        model_config = ConfigDict(populate_by_name=True)
+        output_folder: str = Field(
+            validation_alias=AliasChoices(
+                "outputFolder", AliasPath("output", "folders", -1)
+            )
+        )
+
+    config = load_config(
+        _write(tmp_path, content), Config, overrides={"output_folder": "from CLI"}
+    )
+    assert config.output_folder == "from CLI"
+
+
+@pytest.mark.parametrize("index", [-2, 1])
+def test_override_can_supply_missing_alias_path(index: int):
+    class Config(GeneratorConfig):
+        output_folder: str = Field(validation_alias=AliasPath("folders", index))
+
+    config = load_config(None, Config, overrides={"output_folder": "from CLI"})
+    assert config.output_folder == "from CLI"
+
+
+def test_override_respects_disabled_alias_validation():
+    class Config(GeneratorConfig):
+        model_config = ConfigDict(validate_by_alias=False, validate_by_name=True)
+        output_folder: str = Field(alias="outputFolder")
+
+    config = load_config(None, Config, overrides={"output_folder": "from CLI"})
+    assert config.output_folder == "from CLI"

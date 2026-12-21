@@ -3,6 +3,7 @@
 #  https://opensource.org/license/apache-2-0.
 
 from datetime import datetime, timedelta
+from keyword import iskeyword
 
 from appligator.airflow.handlers.k8s_handler import KubernetesOperatorHandler
 from appligator.airflow.handlers.syn_python_handler import (
@@ -154,7 +155,12 @@ def render_dag_params(params: dict[str, dict]) -> str:
     lines = []
 
     for name, schema in params.items():
-        args = ", ".join(f"{k}={v!r}" for k, v in schema.items())
+        if all(key.isidentifier() and not iskeyword(key) for key in schema):
+            # property names that are valid Python identifiers
+            args = ", ".join(f"{key}={value!r}" for key, value in schema.items())
+        else:
+            # schema properties such as `"x-ui-hidden"` or Python keywords
+            args = f"**{schema!r}"
         lines.append(f'{TAB}"{name}": Param({args})')
 
     return ",\n".join(lines)
