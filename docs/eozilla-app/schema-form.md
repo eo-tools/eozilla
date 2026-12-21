@@ -480,7 +480,8 @@ stations for context.
         "title": "Administrative areas",
         "type": "geojson",
         "url": "https://maps.example.org/areas.geojson",
-        "selectable": true
+        "selectable": true,
+        "attribution": "© Example Geographic Office"
       },
       {
         "title": "Monitoring stations",
@@ -497,6 +498,10 @@ GeoJSON in WGS 84 longitude and latitude. Cross-origin URLs must allow the app's
 origin through CORS. Layers listed later appear above earlier layers. The current
 field value appears above all overlays. If a layer fails to load, its warning
 appears below the map and the drawing tools remain available.
+
+Use the optional `attribution` string to credit the source of a reference or
+selectable layer. The map shows the credit as plain text in its attribution
+control once the layer loads.
 
 Layers are display-only by default. Setting `selectable: true` adds the **Pick
 feature** tool. With the tool active, click a feature to replace the current input

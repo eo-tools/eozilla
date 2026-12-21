@@ -236,7 +236,8 @@ An `x-ui-map` object selects the map editor for either a WKT string or a bbox
 array. It takes precedence over any `x-ui-widget` hint on the same input. Use
 `x-ui-map.layers` to add GeoJSON overlays. Layers are display-only by default.
 Set `selectable: true` on a layer to let users pick a feature and use its WKT
-geometry or bounding box as the input value.
+geometry or bounding box as the input value. Set `attribution` on either type of
+layer to display a plain-text source credit on the map.
 
 The map fits three times the width and height of the value's bounds on first
 display and after changes made outside the map. Drawing, editing, and picking
@@ -255,6 +256,7 @@ x-ui-map:
       type: geojson
       url: https://maps.example.org/areas.geojson
       selectable: true
+      attribution: "© Example Geographic Office"
 ```
 
 Future map options could include `initialView` for the starting viewport and
