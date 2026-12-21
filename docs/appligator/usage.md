@@ -104,7 +104,11 @@ a field needs a different CLI input type. For example, Airflow's node selector
 accepts repeated `key=value` strings and converts them to a dictionary.
 `CliInput(None)` keeps a field available in YAML and Python only.
 Appligator provides the process registry argument, `--config-file`, and
-`--version` for every generator. Only supplied CLI values override the file.
+`--version` for every generator. Explicit command-line arguments, configured
+environment variables (`typer.Option(envvar=...)`), and interactive prompt values
+override YAML settings. Command-line values take precedence over environment
+variables. If no explicit value or YAML setting is provided, the model default
+applies.
 Generator fields called `config_file` or `version` get `--generator-config-file`
 or `--generator-version` by default. Custom option names must leave
 `--config-file` and `--version` available for Appligator.

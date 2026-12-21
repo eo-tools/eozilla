@@ -8,10 +8,9 @@ from functools import cached_property
 from importlib.metadata import entry_points
 from inspect import Parameter, cleandoc, signature
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, cast, get_args
+from typing import Annotated, Any, cast, get_args
 
 import typer
-from typer._click.core import ParameterSource
 from typer.core import TyperCommand, TyperGroup, TyperOption
 from typer.main import get_command
 from typer.models import OptionInfo, ParameterInfo
@@ -20,9 +19,6 @@ from gavicore.util.dynimp import load_extension
 
 from .config import CliInput, ConfigT, GeneratorConfig, load_config
 from .generator import Generator
-
-if TYPE_CHECKING:
-    from typer._click import Context
 
 _GENERATOR_GROUP = "eozilla.appligator.generators"
 _RESERVED_OPTIONS = {"--config-file", "--version"}
@@ -117,8 +113,8 @@ def _generator_callback(generator: Generator[ConfigT]) -> Callable[..., None]:
             Path | None,
             typer.Option(
                 "--config-file",
-                help="Path to a YAML configuration file. Explicit CLI options "
-                "take precedence over file values.",
+                help="Path to a YAML configuration file. Explicit command-line, "
+                "environment, and prompt values take precedence over file values.",
                 exists=True,
                 file_okay=True,
                 dir_okay=False,
@@ -150,12 +146,18 @@ def _generator_callback(generator: Generator[ConfigT]) -> Callable[..., None]:
         overrides = {}
         for param in _context.command.params:
             name = param.name
-            if (
-                name is None
-                or name not in options
-                or _context.get_parameter_source(name)
-                is not ParameterSource.COMMANDLINE
-            ):
+            # Only consider parameters associated with generator config fields.
+            if name is None or name not in options:
+                continue
+            source = _context.get_parameter_source(name)
+            # Explicitly supplied values override YAML; CLI defaults do not.
+            # Compare enum member names to avoid importing ParameterSource
+            # from Typer's private, vendored Click implementation.
+            if source is None or source.name not in {
+                "COMMANDLINE",
+                "ENVIRONMENT",
+                "PROMPT",
+            }:
                 continue
             value = options[name]
             if value is None:
@@ -196,15 +198,17 @@ def _generator_callback(generator: Generator[ConfigT]) -> Callable[..., None]:
     return callback
 
 
+# TyperGroup hooks accept Typer's private base context type, not its public
+# Context subclass. Use Any for these overrides to avoid private imports.
 class _GeneratorGroup(TyperGroup):
     @cached_property
     def _installed_names(self) -> list[str]:
         return sorted({entry.name for entry in entry_points(group=_GENERATOR_GROUP)})
 
-    def list_commands(self, ctx: "Context") -> list[str]:
+    def list_commands(self, ctx: Any) -> list[str]:
         return self._installed_names
 
-    def get_command(self, ctx: "Context", cmd_name: str) -> TyperCommand | None:
+    def get_command(self, ctx: Any, cmd_name: str) -> TyperCommand | None:
         if cmd_name not in self._installed_names:
             return None
         if ctx.resilient_parsing:
@@ -219,7 +223,7 @@ class _GeneratorGroup(TyperGroup):
         return TyperCommand(name=cmd_name, short_help=summary)
 
     def resolve_command(
-        self, ctx: "Context", args: list[str]
+        self, ctx: Any, args: list[str]
     ) -> tuple[str | None, TyperCommand | None, list[str]]:
         name, *command_args = args
         try:
@@ -258,7 +262,7 @@ class _GeneratorGroup(TyperGroup):
 
 
 class _AppligatorGroup(TyperGroup):
-    def parse_args(self, ctx: "Context", args: list[str]) -> list[str]:
+    def parse_args(self, ctx: Any, args: list[str]) -> list[str]:
         if (
             args == ["--version"]
             or (args and args[0] in _ROOT_ARGUMENTS)

@@ -166,7 +166,10 @@ def test_generator_config_file_and_cli_overrides(tmp_path: Path):
 
 
 def _run_generator(
-    config_model: type[GeneratorConfig], *args: str, env: dict[str, str] | None = None
+    config_model: type[GeneratorConfig],
+    *args: str,
+    env: dict[str, str] | None = None,
+    input: str | None = None,
 ):
     class ConfigGenerator(Generator[GeneratorConfig]):
         config_type = config_model
@@ -180,8 +183,54 @@ def _run_generator(
 
     with patch("appligator.cli.load_extension", return_value=ConfigGenerator()):
         return runner.invoke(
-            cli, ["generate", "example", "test-registry", *args], env=env
+            cli, ["generate", "example", "test-registry", *args], env=env, input=input
         )
+
+
+@pytest.mark.parametrize(
+    "use_file, env_value, cli_args, expected",
+    [
+        (False, None, (), 1),
+        (True, None, (), 2),
+        (False, "3", (), 3),
+        (True, "3", (), 3),
+        (True, "3", ("--count", "4"), 4),
+    ],
+)
+def test_generator_config_precedence(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    use_file: bool,
+    env_value: str | None,
+    cli_args: tuple[str, ...],
+    expected: int,
+):
+    class Config(GeneratorConfig):
+        count: Annotated[int, typer.Option(envvar="APPLIGATOR_TEST_COUNT")] = 1
+
+    monkeypatch.delenv("APPLIGATOR_TEST_COUNT", raising=False)
+    if env_value is not None:
+        monkeypatch.setenv("APPLIGATOR_TEST_COUNT", env_value)
+    args = ()
+    if use_file:
+        path = tmp_path / "settings.yaml"
+        path.write_text("count: 2\n", encoding="utf-8")
+        args = ("--config-file", str(path))
+
+    result = _run_generator(Config, *args, *cli_args)
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.output) == {"count": expected}
+
+
+def test_generator_prompt_overrides_yaml(tmp_path: Path):
+    class Config(GeneratorConfig):
+        label: Annotated[str, typer.Option(prompt=True)] = "default"
+
+    path = tmp_path / "settings.yaml"
+    path.write_text("label: from YAML\n", encoding="utf-8")
+    result = _run_generator(Config, "--config-file", str(path), input="from prompt\n")
+    assert result.exit_code == 0, result.exception
+    assert json.loads(result.output.splitlines()[-1]) == {"label": "from prompt"}
 
 
 @pytest.mark.parametrize(
