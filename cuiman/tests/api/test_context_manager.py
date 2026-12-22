@@ -19,8 +19,9 @@ def test_context_manager_adds_header_on_enter(encoding):
     transport = MockTransport()
     transport.headers = {}
 
-    with add_content_type(transport, encoding):
-        assert transport.headers["Content-Type"] == encoding
+    with add_content_type(transport, encoding) as tt:
+        assert tt is transport
+        assert tt.headers["Content-Type"] == encoding
 
 
 @pytest.mark.parametrize(
@@ -31,7 +32,8 @@ def test_context_manager_removes_header_on_exit(encoding):
     transport = MockTransport()
     transport.headers = {}
 
-    with add_content_type(transport, encoding):
-        assert transport.headers["Content-Type"] == encoding
+    with add_content_type(transport, encoding) as tt:
+        assert tt is transport
+        assert tt.headers["Content-Type"] == encoding
 
     assert "Content-Type" not in transport.headers
