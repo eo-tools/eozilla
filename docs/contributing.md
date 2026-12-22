@@ -176,14 +176,18 @@ the configuration in `mkdocs.yml`.
 With repository root as current working directory:
 
 ```bash
-pixi run build-docs
-pixi run serve-docs
+pixi run doc-build
+pixi run doc-serve
 ```
 
-`build-docs` runs in strict mode locally and in CI. Documentation builds read
+`doc-build` runs in strict mode locally and in CI. Documentation builds read
 maintained Markdown and committed assets; they do not copy, execute, or render
 notebooks. Old generated copies under `docs/notebooks/` are excluded from the
 site. The original files in `notebooks/` remain independent historical examples.
+
+Run `pixi run doc-deploy` to build the docs and publish them to GitHub Pages.
+The task pushes the generated `site/` to `origin/gh-pages`, so run it from the
+revision you want to publish with credentials that can push to that branch.
 
 #### Maintaining guides and examples
 
@@ -218,7 +222,7 @@ Run the standard maintenance commands:
 pixi run format
 pixi run checks
 pixi run test-cuiman
-pixi run build-docs
+pixi run doc-build
 ```
 
 `checks` includes example linting, formatting, and type checking. The guide
@@ -232,17 +236,17 @@ Store guide screenshots in `docs/assets/guides/cuiman/`, with descriptive names
 and alt text. Record capture date, source, and reproduction steps in
 `examples/guides/cuiman/README.md`. Refresh images deliberately when the interface
 changes; documentation builds only copy committed images. Review the rendered
-guides with `pixi run serve-docs`, since GitHub previews do not expand snippets.
+guides with `pixi run doc-serve`, since GitHub previews do not expand snippets.
 
 #### Generated references
 
-Both `pixi run build-docs` and `pixi run serve-docs` generate the Appligator,
+Both `pixi run doc-build` and `pixi run doc-serve` generate the Appligator,
 Cuiman, Procodile Example, and Wraptile CLI references from their Typer apps.
 The generated Markdown under `docs/` is ignored by Git. Run
 `pixi run gen-cli-docs` to refresh it while the preview is running.
 
 Zensical renders the Python API references from docstrings during the site build.
-Edit the Python source and run `pixi run build-docs` to review those changes.
+Edit the Python source and run `pixi run doc-build` to review those changes.
 
 ### Releasing
 

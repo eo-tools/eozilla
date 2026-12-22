@@ -90,9 +90,9 @@
 ### Other Changes
 
 - Migrated the documentation build to Zensical's classic theme and switched to
-  system fonts. The `pixi run build-docs` and `pixi run serve-docs` commands
-  now generate the CLI references before invoking Zensical, so the generated
-  Markdown is no longer checked into Git.
+  system fonts. `pixi run doc-build` and `pixi run doc-serve` generate the CLI
+  references from Typer before invoking Zensical. `pixi run doc-deploy` builds
+  and publishes the site to GitHub Pages.
 - Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
   for Windows OS.
 - Added `./.github/CODEOWNERS` file.

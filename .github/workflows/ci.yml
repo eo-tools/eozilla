@@ -37,6 +37,6 @@ jobs:
           slug: eo-tools/eozilla
 
       - name: Build docs
-        run: pixi run build-docs
+        run: pixi run doc-build
 
       # Add other pixi tasks here

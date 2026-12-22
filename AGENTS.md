@@ -24,7 +24,7 @@ pages in `docs/eozilla-app/`.
 - Run tests with `pixi run tests`.
 - Run coverage with `pixi run coverage`.
 - Format code with `pixi run format`.
-- Build docs with `pixi run build-docs`.
+- Build docs with `pixi run doc-build`.
 
 If you only need a package-specific test run, prefer the matching `pytest`
 target from `pyproject.toml`, for example:

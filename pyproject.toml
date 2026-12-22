@@ -82,6 +82,7 @@ apache-airflow-client = "==3.0.2"
 # Documentation
 zensical = ">=0.1.7,<0.2"
 mkdocstrings-python = ">=2.0.1,<2.1"
+ghp-import = ">=2.1,<3"
 # Markdown extensions, including Mermaid fences and reusable snippets
 pymdown-extensions = ">=11,<12"
 
@@ -203,8 +204,9 @@ gen-dags = "appligator wraptile.services.local.testing:service.process_registry"
 sync-versions = "python -m tools.sync_versions"
 jl = "jupyter-lab"
 serve = "wraptile run -- wraptile.services.local.testing:service"
-serve-docs = { cmd = "zensical serve", depends-on = ["gen-cli-docs"] }
-build-docs = { cmd = "zensical build --strict", depends-on = ["gen-cli-docs"] }
+doc-serve = { cmd = "zensical serve", depends-on = ["gen-cli-docs"] }
+doc-build = { cmd = "zensical build --strict", depends-on = ["gen-cli-docs"] }
+doc-deploy = { cmd = "git fetch origin gh-pages && ghp-import --no-jekyll --push site", depends-on = ["doc-build"] }
 
 [tool.pixi.tasks.tests]
 depends-on = [
