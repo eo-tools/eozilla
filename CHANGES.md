@@ -150,7 +150,7 @@
 
 ## Changes in version 0.3.1
 
-- Updated **Cuiman** with the [app v0.2.1](https://github.com/eozilla/eozilla-app/releases/tag/v0.2.1) 
+- Updated **Cuiman** with the [app v0.2.1](https://github.com/eozilla/eozilla-app/releases/tag/v0.2.1)
   that fixes map editor rendering in dark mode. 
 
 
@@ -690,7 +690,7 @@ First release on PyPI.
 - Created empty package `appligator` as starting point
 - Extracted new package `procodile` from `gavicore`
 - Initial folder name changes:
-    - renamed `s2gos-dev` GH org references into `eozilla`
+    - renamed `s2gos-dev` GH org references into `eo-tools`
     - renamed `s2gos-controller` GH org references `eozilla`
     - renamed `s2gos-common` directory into `gavicore`
     - renamed `s2gos-client` directory into `cuiman`

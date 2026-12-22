@@ -13,7 +13,7 @@ class JSONContentExceptionTest(TestCase):
         exc = ServiceException(401, "Bibo not authorized")
         self.assertEqual(
             ApiError(
-                type="https://eozilla.github.io/eozilla/problems#unauthorized",
+                type="https://eo-tools.github.io/eozilla/problems#unauthorized",
                 status=401,
                 title="Unauthorized",
                 detail="Bibo not authorized",
@@ -28,7 +28,7 @@ class JSONContentExceptionTest(TestCase):
             exc = ServiceException(500, "Internal error", exception=e)
             self.assertIsInstance(exc.content, ApiError)
             self.assertEqual(
-                "https://eozilla.github.io/eozilla/problems#internal-server-error",
+                "https://eo-tools.github.io/eozilla/problems#internal-server-error",
                 exc.content.type,
             )
             self.assertEqual("Argh!", exc.content.title)
@@ -47,7 +47,7 @@ class JSONContentExceptionTest(TestCase):
         exc = ServiceException(404, "No permission", type_id="forbidden")
 
         self.assertEqual(
-            "https://eozilla.github.io/eozilla/problems#forbidden",
+            "https://eo-tools.github.io/eozilla/problems#forbidden",
             exc.content.type,
         )
 
@@ -56,7 +56,7 @@ class JSONContentExceptionTest(TestCase):
 
         self.assertEqual(500, exc.content.status)
         self.assertEqual(
-            "https://eozilla.github.io/eozilla/problems#internal-server-config-error",
+            "https://eo-tools.github.io/eozilla/problems#internal-server-config-error",
             exc.content.type,
         )
         self.assertEqual("Broken config", exc.content.detail)

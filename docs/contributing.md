@@ -3,13 +3,13 @@
 ## Changelog
 
 You can find the complete changelog 
-[here](https://github.com/eozilla/eozilla/blob/main/CHANGES.md). 
+[here](https://github.com/eozilla/eozilla/blob/main/CHANGES.md).
 
 ## Reporting
 
 If you have suggestions, ideas, feature requests, or if you have identified
 a malfunction or error, then please 
-[post an issue](https://github.com/eozilla/eozilla/issues). 
+[post an issue](https://github.com/eozilla/eozilla/issues).
 
 ## Contributions
 
@@ -21,7 +21,7 @@ and follow our
 
 If you'd like to submit code or documentation changes, we ask you to provide a 
 pull request (PR) 
-[here](https://github.com/eozilla/eozilla/pulls). 
+[here](https://github.com/eozilla/eozilla/pulls).
 For code and configuration changes, your PR must be linked to a 
 corresponding issue. 
 

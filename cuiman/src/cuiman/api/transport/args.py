@@ -15,7 +15,7 @@ from cuiman.api.exceptions import ClientError
 from gavicore.models.core import ApiError
 
 CLIENT_ERROR_URI: Final[str] = (
-    "https://eozilla.github.io/eozilla/cuiman/api/#cuiman.ClientError"
+    "https://eo-tools.github.io/eozilla/cuiman/api/#cuiman.ClientError"
 )
 
 
