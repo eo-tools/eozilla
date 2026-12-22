@@ -1,0 +1,159 @@
+#  Copyright (c) 2025 by the Eozilla team and contributors
+#  Permissions are hereby granted under the terms of the Apache 2.0 License:
+#  https://opensource.org/license/apache-2-0.
+
+[project]
+site_name = "Eozilla 🦖"
+repo_url = "https://github.com/eo-tools/eozilla"
+repo_name = "eo-tools/eozilla"
+copyright = "Copyright &copy; 2026 Eozilla Team"
+
+# Ignore generated files left by older builds.
+exclude_docs = """
+/notebooks/
+/assets/downloaded/fonts/
+/hooks/
+"""
+
+nav = [
+  { "What is it?" = "index.md" },
+  { "Appligator" = [
+    { "Overview" = "appligator/index.md" },
+    { "Usage" = "appligator/usage.md" },
+    { "Generating Dockerfiles" = "appligator/gen_dockerfile.md" },
+    { "CLI Reference" = "appligator/cli.md" },
+  ] },
+  { "Cuiman" = [
+    { "Overview" = "cuiman/index.md" },
+    { "Getting Started" = "cuiman/getting-started.md" },
+    { "Configuration" = "cuiman/configuration.md" },
+    { "Authentication" = "cuiman/authentication.md" },
+    { "Customization" = "cuiman/customization.md" },
+    { "GUI-Generation" = "cuiman/gui-generation.md" },
+    { "User Guides" = [
+      { "Python API" = "cuiman/guides/api.md" },
+      { "App" = "cuiman/guides/app.md" },
+      { "Command Line" = "cuiman/guides/cli.md" },
+      { "Result Readers" = "cuiman/guides/readers.md" },
+      { "STAC Results" = "cuiman/guides/stac.md" },
+    ] },
+    { "CLI Reference" = "cuiman/cli.md" },
+    { "API Reference" = "cuiman/api.md" },
+  ] },
+  { "Gavicore" = [
+    { "Overview" = "gavicore/index.md" },
+    { "gavicore.models" = [
+      { "Description" = "gavicore/models/description.md" },
+      { "API Reference" = "gavicore/models/api.md" },
+    ] },
+    { "gavicore.service" = [
+      { "Description" = "gavicore/service/description.md" },
+      { "API Reference" = "gavicore/service/api.md" },
+    ] },
+    { "gavicore.util" = [
+      { "Description" = "gavicore/util/description.md" },
+      { "API Reference" = "gavicore/util/api.md" },
+    ] },
+  ] },
+  { "Procodile" = [
+    { "Overview" = "procodile/index.md" },
+    { "Usage" = "procodile/usage.md" },
+    { "API Reference" = "procodile/api.md" },
+    { "CLI Reference" = "procodile/cli.md" },
+  ] },
+  { "Wraptile" = [
+    { "Overview" = "wraptile/index.md" },
+    { "Usage" = "wraptile/usage.md" },
+    { "Customization" = "wraptile/customization.md" },
+    { "CLI Reference" = "wraptile/cli.md" },
+  ] },
+  { "Eozilla App" = [
+    { "Overview" = "eozilla-app/index.md" },
+    { "Runtime Configuration" = "eozilla-app/runtime-configuration.md" },
+    { "Architecture" = [
+      { "Service Providers" = "eozilla-app/service-provider.md" },
+      { "Schema Forms" = "eozilla-app/schema-form.md" },
+      { "Dynamic Expressions" = "eozilla-app/dynamic-expressions.md" },
+    ] },
+  ] },
+  { "Contributing" = "contributing.md" },
+]
+
+[project.theme]
+name = "material"
+variant = "classic"
+font = false
+custom_dir = "docs/overrides"
+features = [
+  "navigation.top",
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.indexes",
+  "toc.follow",
+  "content.code.copy",
+]
+
+[[project.theme.palette]]
+scheme = "default"
+primary = "blue grey"
+accent = "deep orange"
+toggle.icon = "material/brightness-7"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+scheme = "slate"
+primary = "blue grey"
+accent = "deep orange"
+toggle.icon = "material/brightness-4"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions]
+attr_list = {}
+tables = {}
+admonition = {}
+pymdownx.details = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.snippets.base_path = "."
+pymdownx.snippets.check_paths = true
+pymdownx.snippets.dedent_subsections = true
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/eo-tools/eozilla"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/python"
+link = "https://pypi.org/project/eozilla/"
+
+[[project.extra.footer_links]]
+text = "Imprint"
+href = "https://www.brockmann-consult.de/imprint/"
+
+[[project.extra.footer_links]]
+text = "Privacy Policy"
+href = "https://www.brockmann-consult.de/privacy-policy-documentation-pages/"
+
+[project.plugins.search]
+
+[project.plugins.autorefs]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+annotations_path = "source"
+docstring_style = "google"
+docstring_section_style = "table"
+filters = ["!^_"]
+heading_level = 3
+inherited_members = true
+line_length = 80
+members_order = "source"
+merge_init_into_class = true
+separate_signature = true
+show_if_no_docstring = false
+show_root_heading = true
+show_root_toc_entry = true
+show_signature_annotations = true
+show_source = false
