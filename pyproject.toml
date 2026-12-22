@@ -203,8 +203,8 @@ gen-dags = "appligator wraptile.services.local.testing:service.process_registry"
 sync-versions = "python -m tools.sync_versions"
 jl = "jupyter-lab"
 serve = "wraptile run -- wraptile.services.local.testing:service"
-serve-docs = "zensical serve"
-build-docs = "zensical build --strict"
+serve-docs = { cmd = "zensical serve", depends-on = ["gen-cli-docs"] }
+build-docs = { cmd = "zensical build --strict", depends-on = ["gen-cli-docs"] }
 
 [tool.pixi.tasks.tests]
 depends-on = [

@@ -236,13 +236,10 @@ guides with `pixi run serve-docs`, since GitHub previews do not expand snippets.
 
 #### Generated references
 
-After changing a CLI, regenerate its reference with Typer and commit the updated
-Markdown. This task updates the Appligator, Cuiman, Procodile Example, and
-Wraptile CLI references under `docs/`.
-
-```bash
-pixi run gen-cli-docs
-```
+Both `pixi run build-docs` and `pixi run serve-docs` generate the Appligator,
+Cuiman, Procodile Example, and Wraptile CLI references from their Typer apps.
+The generated Markdown under `docs/` is ignored by Git. Run
+`pixi run gen-cli-docs` to refresh it while the preview is running.
 
 Zensical renders the Python API references from docstrings during the site build.
 Edit the Python source and run `pixi run build-docs` to review those changes.
