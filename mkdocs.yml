@@ -69,8 +69,6 @@ nav:
 theme:
   name: material
   variant: classic
-  # logo: assets/logo.png
-  # favicon: assets/logo.ico
   font: false
   custom_dir: docs/overrides
   palette:
@@ -102,12 +100,10 @@ markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.superfences:
-      # make exceptions to highlighting of code:
       custom_fences:
         - name: mermaid
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
-  # - pymdownx.highlight
   - pymdownx.snippets:
       base_path: .
       check_paths: true
@@ -135,8 +131,6 @@ plugins:
       handlers:
         python:
           options:
-            #annotations_path: brief
-            #annotations_path: full
             annotations_path: source
             docstring_style: google
             docstring_section_style: table
@@ -153,9 +147,3 @@ plugins:
             show_root_toc_entry: true
             show_signature_annotations: true
             show_source: false
-            # --- Generates JSON schema doc for each pydantic model:
-            # extensions:
-            #  - griffe_pydantic:
-            #      schema: true
-extra_css:
-  - stylesheets/custom.css

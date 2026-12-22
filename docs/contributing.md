@@ -234,24 +234,18 @@ and alt text. Record capture date, source, and reproduction steps in
 changes; documentation builds only copy committed images. Review the rendered
 guides with `pixi run serve-docs`, since GitHub previews do not expand snippets.
 
-#### Generated CLI references
+#### Generated references
 
-The documentations of all Eozilla CLIs are generated.
-After changing any CLI code, always update their respective 
-documentation by running
+After changing a CLI, regenerate its reference with Typer and commit the updated
+Markdown. This task updates the Appligator, Cuiman, Procodile Example, and
+Wraptile CLI references under `docs/`.
 
 ```bash
 pixi run gen-cli-docs
 ```
 
-Which will output something like the following:
-```
-Pixi task (gen-cli-docs): python -m tools.gen_cli_docs
-Docs saved to: eozilla/docs/cuiman/cli.md
-Docs saved to: eozilla/docs/wraptile/cli.md
-Docs saved to: eozilla/docs/procodile/cli.md
-Docs saved to: eozilla/docs/appligator/cli.md
-```
+Zensical renders the Python API references from docstrings during the site build.
+Edit the Python source and run `pixi run build-docs` to review those changes.
 
 ### Releasing
 
