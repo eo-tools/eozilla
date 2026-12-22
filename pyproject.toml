@@ -56,16 +56,7 @@ zarr = ">=3.1,<3.2"
 # Needed in /tools
 tomlkit = "*"  # to sync versions
 # Documentation
-mkdocs = "==1.6.1"
-mkdocs-autorefs = ">=1.4.3,<1.5"
-mkdocs-get-deps = ">=0.2,<0.3"
-mkdocs-material = ">=9.7.1,<9.8"
-mkdocs-material-extensions = ">=1.3.1,<1.4"
-mkdocstrings = ">=1.0.0,<1.1"
-mkdocstrings-python = ">=2.0.1,<2.1"
-pygments = ">=2.19,<2.20"
-# Markdown extensions, including Mermaid fences and reusable snippets
-pymdown-extensions = ">=10.20,<10.21"
+pygments = ">=2.20,<3"
 anaconda-client = ">=1.13.0,<2"
 graphviz = ">=13.1.2,<14"
 python-graphviz = ">=0.21,<0.22"
@@ -90,8 +81,11 @@ remotestate = ">=0.3.4,<1"
 # Airflow is only available on PyPI
 apache-airflow-client = "==3.0.2"
 # Documentation
-# For mermaid diagrams
-mkdocs-mermaid2-plugin = ">=1.2.3,<1.3"
+zensical = ">=0.1.7,<0.2"
+mkdocstrings = ">=1.0.0,<1.1"
+mkdocstrings-python = ">=2.0.1,<2.1"
+# Markdown extensions, including Mermaid fences and reusable snippets
+pymdown-extensions = ">=11,<12"
 
 [tool.isort]
 skip = [".idea", ".github", ".pixi", "htmlcov", "site"]
@@ -211,8 +205,8 @@ gen-dags = "appligator wraptile.services.local.testing:service.process_registry"
 sync-versions = "python -m tools.sync_versions"
 jl = "jupyter-lab"
 serve = "wraptile run -- wraptile.services.local.testing:service"
-serve-docs = "mkdocs serve"
-build-docs = "mkdocs build --strict"
+serve-docs = "zensical serve"
+build-docs = "zensical build --strict"
 
 [tool.pixi.tasks.tests]
 depends-on = [

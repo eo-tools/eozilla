@@ -170,8 +170,8 @@ DRU routes and their application-package response class are maintained in
 
 ### Documentation
 
-The Eozilla documentation is built using the 
-[mkdocs](https://www.mkdocs.org/) tool.
+Build the Eozilla documentation with [Zensical](https://zensical.org/), using
+the configuration in `mkdocs.yml`.
 
 With repository root as current working directory:
 

@@ -89,6 +89,9 @@
 
 ### Other Changes
 
+- Migrated the documentation build to Zensical's classic theme and switched to
+  system fonts. The `pixi run build-docs` and `pixi run serve-docs` commands
+  now invoke Zensical.
 - Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
   for Windows OS.
 - Added `./.github/CODEOWNERS` file.
