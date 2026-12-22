@@ -39,7 +39,7 @@ ErrorTypeId: TypeAlias = Literal[
 ]
 """Type of an error type identifier."""
 
-_DEFAULT_ERROR_URI_BASE = "https://eo-tools.github.io/eozilla/problems"
+_DEFAULT_ERROR_URI_BASE = "https://eozilla.github.io/eozilla/problems"
 
 _OGC_ERROR_TYPE_URIS: Final[dict[ErrorTypeId, str]] = {
     # OGC API - Processes Part 1 (Core)

@@ -2,7 +2,7 @@
 
 Use `cuiman` to discover processes, submit jobs, and retrieve their results.
 The commands below are maintained in
-[cli.sh](https://github.com/eo-tools/eozilla/blob/main/examples/guides/cuiman/cli.sh).
+[cli.sh](https://github.com/eozilla/eozilla/blob/main/examples/guides/cuiman/cli.sh).
 Copy individual recipes into Bash or PowerShell. Running the entire file as a
 script exits immediately without executing the recipes.
 
@@ -124,6 +124,6 @@ Keep the terminal running; press Ctrl+C to stop the App server. See the
 [App guide](app.md) for the visual workflow and the [CLI Reference](../cli.md)
 for the complete command list.
 
-The [original CLI notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-cli.ipynb)
+The [original CLI notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-cli.ipynb)
 remains available as a historical example; use the commands above with the
 current client.

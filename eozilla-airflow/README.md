@@ -17,7 +17,7 @@ using Ubuntu 24.04.2 LTS. Airflow has no official Windows support.
 
 ```bash
 cd projects
-git clone https://github.com/eo-tools/eozilla.git
+git clone https://github.com/eozilla/eozilla.git
 cd eozilla/eozilla-airflow 
 ```
 

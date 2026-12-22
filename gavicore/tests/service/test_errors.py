@@ -24,7 +24,7 @@ class ErrorsTest(TestCase):
 
     def test_get_error_type_uri_for_eozilla_problem(self):
         self.assertEqual(
-            "https://eo-tools.github.io/eozilla/problems#bad-request",
+            "https://eozilla.github.io/eozilla/problems#bad-request",
             errors.get_error_type_uri("bad-request"),
         )
 
@@ -56,7 +56,7 @@ class ErrorsTest(TestCase):
 
         self.assertEqual(
             ApiError(
-                type="https://eo-tools.github.io/eozilla/problems#forbidden",
+                type="https://eozilla.github.io/eozilla/problems#forbidden",
                 status=403,
                 title="Forbidden",
                 detail="No access.",
@@ -79,7 +79,7 @@ class ErrorsTest(TestCase):
         )
 
         self.assertEqual(
-            "https://eo-tools.github.io/eozilla/problems#internal-server-error",
+            "https://eozilla.github.io/eozilla/problems#internal-server-error",
             api_error.type,
         )
         self.assertEqual("Boom", api_error.title)

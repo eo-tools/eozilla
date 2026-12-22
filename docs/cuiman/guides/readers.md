@@ -428,7 +428,7 @@ error behavior.
 The following example uses `simulate_scene` from the
 [local test service](api.md#start-the-local-service). Run the Python blocks in
 order from the repository root in the Pixi environment. The maintained source
-is [readers.py](https://github.com/eo-tools/eozilla/blob/main/examples/guides/cuiman/readers.py).
+is [readers.py](https://github.com/eozilla/eozilla/blob/main/examples/guides/cuiman/readers.py).
 
 ## Prepare a small scene
 
@@ -552,6 +552,6 @@ to submit one scene and read it with the built-in reader:
 --8<-- "examples/guides/cuiman/cli.sh:python-readers"
 ```
 
-The [original reader notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-readers.ipynb)
+The [original reader notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-readers.ipynb)
 remains available as a historical example. Its assumption that no readers are
 registered by default no longer applies.

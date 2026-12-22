@@ -1,10 +1,10 @@
-[![CI](https://github.com/eo-tools/eozilla/actions/workflows/ci.yml/badge.svg)](https://github.com/eo-tools/eozilla/actions/workflows/ci.yml)
-[![Codecov](https://codecov.io/gh/eo-tools/eozilla/graph/badge.svg?token=T3EXHBMD0G)](https://codecov.io/gh/eo-tools/eozilla)
+[![CI](https://github.com/eozilla/eozilla/actions/workflows/ci.yml/badge.svg)](https://github.com/eozilla/eozilla/actions/workflows/ci.yml)
+[![Codecov](https://codecov.io/gh/eozilla/eozilla/graph/badge.svg?token=T3EXHBMD0G)](https://codecov.io/gh/eozilla/eozilla)
 [![Pixi](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json)](https://pixi.sh)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/charliermarsh/ruff/main/assets/badge/v0.json)](https://github.com/charliermarsh/ruff)
 [![PyPI](https://img.shields.io/pypi/v/eozilla)](https://pypi.org/project/eozilla/)
 [![conda-forge](https://anaconda.org/conda-forge/eozilla/badges/version.svg)](https://anaconda.org/conda-forge/eozilla)
-[![License](https://img.shields.io/github/license/eo-tools/eozilla)](https://github.com/eo-tools/eozilla)
+[![License](https://img.shields.io/github/license/eozilla/eozilla)](https://github.com/eozilla/eozilla)
 
 # Eozilla 🦖
 
@@ -103,10 +103,10 @@ eozilla/
 ```
 
 ```bash
-git clone https://github.com/eo-tools/eozilla.git
+git clone https://github.com/eozilla/eozilla.git
 cd eozilla
 pixi install
-git clone https://github.com/eo-tools/eozilla-app.git eozilla-app
+git clone https://github.com/eozilla/eozilla-app.git eozilla-app
 ```
 
 See the [contribution guide](docs/contributing.md#cuiman-gui-changes) for the
