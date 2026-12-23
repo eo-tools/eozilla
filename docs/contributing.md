@@ -185,6 +185,10 @@ maintained Markdown and committed assets; they do not copy, execute, or render
 notebooks. Old generated copies under `docs/notebooks/` are excluded from the
 site. The original files in `notebooks/` remain independent historical examples.
 
+The site uses system fonts. The theme sets `font = false` to skip Google Fonts,
+and the page template adds the `font-src 'none'` Content Security Policy before
+stylesheets so browsers block font downloads.
+
 Run `pixi run doc-deploy` to build the docs and publish them to GitHub Pages.
 The task pushes the generated `site/` to `origin/gh-pages`, so run it from the
 revision you want to publish with credentials that can push to that branch.
