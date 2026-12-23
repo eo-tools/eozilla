@@ -89,6 +89,8 @@
 
 ### Other Changes
 
+- The repo's GitHub organsisation name changed from `eo-tools` to `eozilla`.
+  Links have been updated accordingly.
 - Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
   for Windows OS.
 - Added `./.github/CODEOWNERS` file.
