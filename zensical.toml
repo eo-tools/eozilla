@@ -4,8 +4,8 @@
 
 [project]
 site_name = "Eozilla 🦖"
-repo_url = "https://github.com/eo-tools/eozilla"
-repo_name = "eo-tools/eozilla"
+repo_url = "https://github.com/eozilla/eozilla"
+repo_name = "eozilla/eozilla"
 copyright = "Copyright &copy; 2026 Eozilla Team"
 
 # Ignore generated files left by older builds.
@@ -13,6 +13,7 @@ exclude_docs = """
 /notebooks/
 /assets/downloaded/fonts/
 /hooks/
+/overrides/
 """
 
 nav = [
@@ -123,7 +124,7 @@ pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/github"
-link = "https://github.com/eo-tools/eozilla"
+link = "https://github.com/eozilla/eozilla"
 
 [[project.extra.social]]
 icon = "fontawesome/brands/python"
