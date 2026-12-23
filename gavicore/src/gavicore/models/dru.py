@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal, TypeAlias
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .core import Link, OgcBaseModel, ProcessDescription
 
@@ -26,6 +26,10 @@ class OgcApplicationPackage(BaseModel):
 
     For more information, see: /req/ogcapppkg/schema
     """
+
+    # NOTE: Allowing field population by name and alias to enable default
+    #       argument creation within eozilla's `cuiman` module.
+    model_config = ConfigDict(populate_by_name=True)
 
     process_description: OgcApplicationPackageProcessDescription | None = Field(
         None, alias="processDescription"

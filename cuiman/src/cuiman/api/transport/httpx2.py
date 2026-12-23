@@ -108,9 +108,13 @@ class Httpx2Transport(Transport, AsyncTransport):
     # noinspection PyMethodMayBeStatic
     def _process_response(self, args: TransportArgs, response: httpx2.Response) -> Any:
         try:
-            # Note, actually we should only do `response.json()` if JSON is expected,
-            # use args.return_types for this decision.
-            response_json = response.json()
+            # Use args.return_types/.error_types to decide if JSON is expected
+            # but assume undocumented return types have a JSON body for
+            # backwards compatible behavior
+            if self._response_body_contains_json(args, response.status_code):
+                response_json = response.json()
+            else:
+                response_json = None
         except (ValueError, TypeError) as e:
             message = "Expected JSON response from API"
             raise ClientError(
@@ -137,6 +141,28 @@ class Httpx2Transport(Transport, AsyncTransport):
                 response_json,
                 f"{e}",
             ) from e
+
+    @staticmethod
+    def _response_body_contains_json(args: TransportArgs, status_code: int) -> bool:
+        status_key: str = str(status_code)
+
+        # `undocumented_status_code` is kept for compatibility with previous behavior
+        undocumented_status_code: bool = not (
+            status_key in args.return_types.keys()
+            or status_key in args.error_types.keys()
+        )
+
+        documented_success_with_body: bool = (
+            args.return_types.get(status_key) is not None
+        )
+
+        documented_error_with_body: bool = args.error_types.get(status_key) is not None
+
+        return (
+            undocumented_status_code
+            or documented_success_with_body
+            or documented_error_with_body
+        )
 
     def close(self):
         if self.sync_httpx2 is not None:
