@@ -17,7 +17,7 @@ In another terminal, run `pixi shell` from the repository root and start Python
 or Jupyter. Run the following blocks in order in the same session. Each helper
 definition is followed by its call; keep the returned client and job ID for
 subsequent steps. The complete source is
-[api.py](https://github.com/eo-tools/eozilla/blob/main/examples/guides/cuiman/api.py).
+[api.py](https://github.com/eozilla/eozilla/blob/main/examples/guides/cuiman/api.py).
 
 ## Create a client
 
@@ -112,7 +112,7 @@ retain its printed job ID and inspect it with a new client or the
 
 See [Getting Started](../getting-started.md#use-an-asynchronous-client) for
 `AsyncClient`, and the [API Reference](../api.md) for all methods.
-The [original API notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-api.ipynb)
-and [Airflow notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-api-airflow.ipynb)
+The [original API notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-api.ipynb)
+and [Airflow notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-api-airflow.ipynb)
 remain available as independent historical examples; their saved outputs and
 setup instructions may differ from the current client.

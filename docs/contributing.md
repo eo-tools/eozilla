@@ -3,25 +3,25 @@
 ## Changelog
 
 You can find the complete changelog 
-[here](https://github.com/eo-tools/eozilla/blob/main/CHANGES.md). 
+[here](https://github.com/eozilla/eozilla/blob/main/CHANGES.md).
 
 ## Reporting
 
 If you have suggestions, ideas, feature requests, or if you have identified
 a malfunction or error, then please 
-[post an issue](https://github.com/eo-tools/eozilla/issues). 
+[post an issue](https://github.com/eozilla/eozilla/issues).
 
 ## Contributions
 
 The Eozilla project welcomes contributions of any form as long as you 
 respect our 
-[code of conduct](https://github.com/eo-tools/eozilla/blob/main/CODE_OF_CONDUCT.md)
+[code of conduct](https://github.com/eozilla/eozilla/blob/main/CODE_OF_CONDUCT.md)
 and follow our 
-[contribution guide](https://github.com/eo-tools/eozilla/blob/main/CONTRIBUTING.md).
+[contribution guide](https://github.com/eozilla/eozilla/blob/main/CONTRIBUTING.md).
 
 If you'd like to submit code or documentation changes, we ask you to provide a 
 pull request (PR) 
-[here](https://github.com/eo-tools/eozilla/pulls). 
+[here](https://github.com/eozilla/eozilla/pulls).
 For code and configuration changes, your PR must be linked to a 
 corresponding issue. 
 
@@ -34,7 +34,7 @@ Before you start, make sure you have [pixi](https://pixi.sh) installed.
 Checkout sources
 
 ```commandline
-git clone https://github.com/eo-tools/eozilla.git
+git clone https://github.com/eozilla/eozilla.git
 cd ./eozilla
 ```
 
@@ -92,7 +92,7 @@ pixi run sync-versions
 
 ### Cuiman GUI changes
 
-The cuiman package bundles the [Eozilla App](https://github.com/eo-tools/eozilla-app)
+The cuiman package bundles the [Eozilla App](https://github.com/eozilla/eozilla-app)
 to use it as the client GUI.
 Eozilla App is a single page web application (SPA) built with React and TypeScript.
 For team development, check out its separate Git repository inside the Eozilla
@@ -108,7 +108,7 @@ eozilla/
 Clone Eozilla (if not already done):
 
 ```commandline
-git clone https://github.com/eo-tools/eozilla.git
+git clone https://github.com/eozilla/eozilla.git
 cd ./eozilla
 pixi install
 ```
@@ -116,7 +116,7 @@ pixi install
 Then, from the Eozilla repository root, clone and install Eozilla App:
 
 ```commandline
-git clone https://github.com/eo-tools/eozilla-app.git eozilla-app
+git clone https://github.com/eozilla/eozilla-app.git eozilla-app
 cd ./eozilla-app
 npm install
 ```

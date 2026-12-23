@@ -62,10 +62,10 @@ stac = ["pystac >=1.15.2,<1.16"]
 cuiman = "cuiman.cli:cli"
 
 [project.urls]
-Documentation = "https://eo-tools.github.io/eozilla"
-Repository = "https://github.com/eo-tools/eozilla"
-Changelog = "https://github.com/eo-tools/eozilla/blob/main/CHANGES.md"
-Issues = "https://github.com/eo-tools/eozilla/issues"
+Documentation = "https://eozilla.github.io/eozilla"
+Repository = "https://github.com/eozilla/eozilla"
+Changelog = "https://github.com/eozilla/eozilla/blob/main/CHANGES.md"
+Issues = "https://github.com/eozilla/eozilla/issues"
 
 [build-system]
 requires = ["hatch"]

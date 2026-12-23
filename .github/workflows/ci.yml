@@ -34,7 +34,7 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          slug: eo-tools/eozilla
+          slug: eozilla/eozilla
 
       - name: Build docs
         run: pixi run doc-build

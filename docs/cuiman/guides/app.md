@@ -33,7 +33,7 @@ from Python. Available processes and fields depend on your service.
 
 ## Launch from Python
 
-The reusable [App example](https://github.com/eo-tools/eozilla/blob/main/examples/guides/cuiman/app.py)
+The reusable [App example](https://github.com/eozilla/eozilla/blob/main/examples/guides/cuiman/app.py)
 creates a client for the local service and returns both handles:
 
 ```python
@@ -99,7 +99,7 @@ Closing the browser tab alone does not stop the Python server.
 
 See the [Eozilla App overview](../../eozilla-app/index.md) for architecture and
 development documentation. The
-[original GUI notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-gui.ipynb)
+[original GUI notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-gui.ipynb)
 remains available as a historical example. Its introductory `show()` and
 `show_jobs()` descriptions refer to the legacy GUI; use `show_app()` with the
 current client.
