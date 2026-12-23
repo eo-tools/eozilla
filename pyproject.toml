@@ -62,8 +62,8 @@ graphviz = ">=13.1.2,<14"
 python-graphviz = ">=0.21,<0.22"
 
 [tool.pixi.target.win-64.dependencies]
-# Avoid reported Zensical build failures with Python 3.15 on Windows.
-python = "3.14.*"
+# PyRuff has no Python 3.15 wheel yet on Windows.
+python = ">=3.11,<3.15"
 
 [tool.pixi.pypi-dependencies]
 # For PyPI builds (maybe replace by some pixi-friendly tool)
