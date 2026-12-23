@@ -48,6 +48,7 @@ schema properties prefixed by "x-ui".
 **Supported "x-ui" metadata extensions**:
 
 - `x-ui-widget` - hint to generate a widget of the given type
+- `x-ui-map` - selects and configures the map editor for WKT and bbox inputs
 - `x-ui-placeholder` - a placeholder value used in text or numeric input fields
 - `x-ui-minimum` - minimum value for sliders
 - `x-ui-maximum` - maximum value for sliders
@@ -193,6 +194,8 @@ If `format` is given:
 - `x-ui-widget: textarea`: generates a
   [text area input](https://mantine.dev/core/textarea/)
   if `format` is not provided or currently unsupported.
+- `x-ui-map` or `x-ui-widget: map` selects a map editor that stores a polygon or
+  multipolygon in WKT. See [Map inputs](#map-inputs) for layer configuration.
 
 If `enum` is specified:
 
@@ -215,10 +218,10 @@ A few tuple types are supported that generates a special widget instead of
 the default array editor:
 
 - **geographic bounding boxes** use a map editor when the item type is `number`
-  and both `minItems` and `maxItems` are set to `4`. Set `x-ui-widget: map` or
-  use `format: bbox` if you leave the widget hint unspecified.
-  It lets users draw a geometry whose bounding box will become the effective field
-  value.
+  and both `minItems` and `maxItems` are set to `4`. Use `x-ui-map`,
+  `x-ui-widget: map`, or `format: bbox` without a widget hint. Users can draw a
+  rectangle to set the bounding box. See [Map inputs](#map-inputs) for layer
+  configuration.
 
 **Customisation options**:
 
@@ -226,6 +229,39 @@ the default array editor:
   items into a text input separated by a comma or a character specified by the `x-ui-separator` property.
 - `x-ui-widget: textarea` is similar as above, but uses a multi-line
   text area.
+
+### Map inputs
+
+An `x-ui-map` object selects the map editor for either a WKT string or a bbox
+array. It takes precedence over any `x-ui-widget` hint on the same input. Use
+`x-ui-map.layers` to add GeoJSON overlays. Layers are display-only by default.
+Set `selectable: true` on a layer to let users pick a feature and use its WKT
+geometry or bounding box as the input value. Set `attribution` on either type of
+layer to display a plain-text source credit on the map.
+
+The map fits three times the width and height of the value's bounds on first
+display and after changes made outside the map. Drawing, editing, and picking
+keep the current view.
+
+```yaml
+type: array
+format: bbox
+items:
+  type: number
+minItems: 4
+maxItems: 4
+x-ui-map:
+  layers:
+    - title: Administrative areas
+      type: geojson
+      url: https://maps.example.org/areas.geojson
+      selectable: true
+      attribution: "© Example Geographic Office"
+```
+
+Future map options could include `initialView` for the starting viewport and
+`basemap` for the background layer. For supported geometries, layer loading, and
+a WKT example, see [Eozilla App map support](../eozilla-app/schema-form.md#map-support).
 
 
 ### Type `object`

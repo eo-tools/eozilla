@@ -175,6 +175,7 @@ Recognized UI hints currently include:
 - `maximum`
 - `step`
 - `separator`
+- `map`
 
 Examples:
 
@@ -318,7 +319,7 @@ Supported mappings:
 - `format: date`: Mantine `DatePickerInput`
 - `format: time`: Mantine `TimeInput`
 - `format: date-time`: Mantine `DateTimePicker`
-- `widget: map`: custom `MapField` for WKT polygon editing
+- `widget: map` or `x-ui-map`: custom `MapField` for WKT polygon and multipolygon editing
 
 Date/time behavior:
 
@@ -342,8 +343,8 @@ Supported modes:
 
 - separator-based text input for primitive non-enum item arrays
 - explicit array editor for `widget: editor`
-- bbox map editor for arrays of exactly four numbers with `widget: map` or
-  `format: bbox`. An explicit widget hint takes precedence over the format.
+- bbox map editor for arrays of exactly four numbers with `widget: map`,
+  `x-ui-map`, or `format: bbox` without a widget hint
 
 Input mode behavior:
 
@@ -442,29 +443,76 @@ This is important: `allOf` is supported, but not as a full JSON Schema merger.
 
 File: `src/components/schema-form/MapField.tsx`
 
-Map editing is now a first-class specialized field.
+The OpenLayers map editor supports two input types.
 
-Supported variants:
+- A string with `x-ui-map` or `x-ui-widget: map` stores a `POLYGON` or
+  `MULTIPOLYGON` as WKT in `EPSG:4326`. Users can draw a rectangle or polygon,
+  drag vertices of an existing geometry, or clear the value to `""`.
+- An array of numbers with `minItems` and `maxItems` both set to `4` stores
+  `[minLon, minLat, maxLon, maxLat]` in `EPSG:4326`. Use `x-ui-map`,
+  `x-ui-widget: map`, or `format: bbox` without a widget hint. Users can draw a
+  rectangle or reset the field to `[0, 0, 0, 0]`.
+  A zero-area bbox represents an empty field.
 
-- string `widget: map`: WKT polygon editor
-- 4-number array with `widget: map` or `format: bbox`: bbox editor
+When first displayed or when the value changes outside the map, the map fits a
+region three times the width and height of the value's bounds, centered on the
+value. Drawing, editing, and picking keep the current view.
 
-Current WKT behavior:
+An `x-ui-map` object selects the map editor and takes precedence over any
+`x-ui-widget` hint on the same input. It accepts an optional `layers` property.
+Future options could include `initialView` for the starting viewport and
+`basemap` for the background layer. The basemap currently follows Mantine's light
+or dark color scheme.
 
-- uses OpenLayers
-- supports drawing a rectangle or free polygon
-- only accepts one `POLYGON` geometry
-- stores values as WKT in `EPSG:4326`
-- delete clears to `""`
+#### Reference and selectable layers
 
-Current bbox behavior:
+Set `x-ui-map.layers` on either input schema to display GeoJSON overlays. A WKT
+input can offer administrative areas for selection while showing monitoring
+stations for context.
 
-- value shape: `[minLon, minLat, maxLon, maxLat]`
-- editing happens through a rectangle draw interaction
-- zero-area bbox hides geometry and control affordances
-- delete resets to `[0, 0, 0, 0]`
+```json
+{
+  "type": "string",
+  "format": "wkt",
+  "x-ui-map": {
+    "layers": [
+      {
+        "title": "Administrative areas",
+        "type": "geojson",
+        "url": "https://maps.example.org/areas.geojson",
+        "selectable": true,
+        "attribution": "© Example Geographic Office"
+      },
+      {
+        "title": "Monitoring stations",
+        "type": "geojson",
+        "url": "https://maps.example.org/stations.geojson"
+      }
+    ]
+  }
+}
+```
 
-The component also switches its basemap for Mantine light/dark color scheme.
+Each layer needs a `title`, `type: geojson`, and `url`. The browser fetches
+GeoJSON in WGS 84 longitude and latitude. Cross-origin URLs must allow the app's
+origin through CORS. Layers listed later appear above earlier layers. The current
+field value appears above all overlays. If a layer fails to load, its warning
+appears below the map and the drawing tools remain available.
+
+Use the optional `attribution` string to credit the source of a reference or
+selectable layer. The map shows the credit as plain text in its attribution
+control once the layer loads.
+
+Layers are display-only by default. Setting `selectable: true` adds the **Pick
+feature** tool. With the tool active, click a feature to replace the current input
+value:
+
+- A WKT input takes the clicked `Polygon` or `MultiPolygon` geometry.
+- A bbox input takes the extent of the clicked feature, including all parts of a
+  `MultiPolygon`. The extent must have both width and height.
+
+Choose **Draw rectangle** or **Draw polygon** (WKT only) to leave pick mode and
+resume editing on the map.
 
 ### JSON Fallback
 
@@ -559,6 +607,7 @@ Current fixture corpus:
 - `discriminator`
 - `dynamic-expressions`
 - `integer`
+- `map-layers`
 - `map-wkt`
 - `nullable-only`
 - `nullable-required`
@@ -590,6 +639,7 @@ Useful test files:
 
 - `src/components/schema-form/generator.test.ts`
 - `src/components/schema-form/MapField.test.tsx`
+- `src/components/schema-form/MapField.browser.test.tsx`
 - `src/components/schema-form/factories/array.test.tsx`
 - `src/components/schema-form/factories/composition.test.tsx`
 - `src/components/schema-form/factories/object.test.ts`
@@ -637,6 +687,5 @@ Guidelines:
   so invalid intermediate text does not destroy the outer value.
 - `allOf` support is shallow, not a complete schema merge engine.
 - Unstructured objects still rely on JSON fallback by design.
-- WKT map support is currently limited to one polygon.
 - Bbox map support assumes `[minLon, minLat, maxLon, maxLat]` in `EPSG:4326`.
 - `processEditorMode` is app-global by design.
