@@ -6,11 +6,11 @@ in line with the following instructions and guidelines.
 
 If you have suggestions, ideas, feature requests, or if you have identified
 a malfunction or error, then please 
-[post an issue](https://github.com/eo-tools/cuiman/issues). 
+[post an issue](https://github.com/eozilla/eozilla/issues).
 
 If you'd like to submit code or documentation changes, we ask you to provide a 
 pull request (PR) 
-[here](https://github.com/eo-tools/eozilla/pulls). 
+[here](https://github.com/eozilla/eozilla/pulls).
 For code and configuration changes, your PR must be linked to a 
 corresponding issue. 
 

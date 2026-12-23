@@ -180,7 +180,7 @@ by name imports only the selected registry.
 ### Example project setup
 
 An application example that can serve as a starting point is provided in the workspace
-[procodile-example](https://github.com/eo-tools/eozilla/tree/main/procodile-example).
+[procodile-example](https://github.com/eozilla/eozilla/tree/main/procodile-example).
 Please check out its `README.md` to install and run it.
 
 The application's primary user interface is its simple, generated CLI

@@ -2,7 +2,7 @@
 
 Cuiman can open one selected job output as a native PySTAC `Item` or
 `ItemCollection`. This walkthrough uses the local testing service's inline and
-linked STAC processes. The [demo notebook](https://github.com/eo-tools/eozilla/blob/main/notebooks/cuiman-stac.ipynb)
+linked STAC processes. The [demo notebook](https://github.com/eozilla/eozilla/blob/main/notebooks/cuiman-stac.ipynb)
 teaches the end-user workflow: submit a process, browse scenes and assets, then
 open a data Asset as an xarray Dataset. It uses an ordinary `Client` and the
 built-in STAC readers.
@@ -50,7 +50,7 @@ use ipyleaflet and previews use Pillow, both included in the Pixi environment.
 
 ## Companion script
 
-The separate [runnable script](https://github.com/eo-tools/eozilla/blob/main/examples/guides/cuiman/stac.py)
+The separate [runnable script](https://github.com/eozilla/eozilla/blob/main/examples/guides/cuiman/stac.py)
 also demonstrates client customization for developers.
 
 The script registers a composed reader through `DemoClientConfig` without

@@ -85,17 +85,19 @@
 - **Cuiman's Eozilla App** now opens the bounding-box map for process inputs
   declared as four-number arrays with `format: bbox` and no explicit widget.
   The GUI generation guide documents both ways to select the map editor.
-  (#265, [eozilla-app #114](https://github.com/eo-tools/eozilla-app/issues/114))
+  (#265, [eozilla-app #114](https://github.com/eozilla/eozilla-app/issues/114))
 
 ### Other Changes
 
+- The repo's GitHub organsisation name changed from `eo-tools` to `eozilla`.
+  Links have been updated accordingly.
 - Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
   for Windows OS.
 - Added `./.github/CODEOWNERS` file.
 - Updated dependency `authlib >=1.9.1,<2` (was `>=1.8,<1.9`) to pick up
   security fixes, including CVE-2026-96760.
 - Re-aligned description of schema from generation with the
-  implementation in [`eozilla-app`](https://github.com/eo-tools/eozilla-app). (#262)
+  implementation in [`eozilla-app`](https://github.com/eozilla/eozilla-app). (#262)
 
 
 ## Changes in version 0.4.0
@@ -145,12 +147,12 @@
   Python API calls still allow missing files. The `ClientConfig.create()`
   argument `require_file` is renamed to `require_config_file`.
 
-- Updated **Cuiman** with the [app v0.3.0](https://github.com/eo-tools/eozilla-app/releases/tag/v0.3.0),
+- Updated **Cuiman** with the [app v0.3.0](https://github.com/eozilla/eozilla-app/releases/tag/v0.3.0),
   including multiple improvements.
 
 ## Changes in version 0.3.1
 
-- Updated **Cuiman** with the [app v0.2.1](https://github.com/eo-tools/eozilla-app/releases/tag/v0.2.1) 
+- Updated **Cuiman** with the [app v0.2.1](https://github.com/eozilla/eozilla-app/releases/tag/v0.2.1)
   that fixes map editor rendering in dark mode. 
 
 
@@ -316,7 +318,7 @@ The **Cuiman** client has been largely enhanced:
   The generated classes have methods that directly represent the processes 
   of the currently configured processing service. (#115) 
 - Replaced the [Panel](https://panel.holoviz.org/)-based GUI by a modern
-  web interface, the [Eozilla App](https://github.com/eo-tools/eozilla-app).
+  web interface, the [Eozilla App](https://github.com/eozilla/eozilla-app).
   - Updated `notebooks/cuiman-gui.ipynb` to demonstrate new app-based GUI.
   - Added subpackage `cuiman.app` that implements the new app-based GUI.
   - Added PyPI dependency [`remotestate`](https://pypi.org/project/remotestate/) 
