@@ -91,6 +91,10 @@
 
 - The repo's GitHub organsisation name changed from `eo-tools` to `eozilla`.
   Links have been updated accordingly.
+- Migrated the documentation build to Zensical's classic theme with native
+  `zensical.toml` configuration and system fonts. `pixi run doc-build` and
+  `pixi run doc-serve` generate the CLI references from Typer before invoking
+  Zensical. `pixi run doc-deploy` builds and publishes the site to GitHub Pages.
 - Updated dependency `pixi-pycharm = ">=0.0.12"` to fix Pixi's PyCharm integration
   for Windows OS.
 - Added `./.github/CODEOWNERS` file.

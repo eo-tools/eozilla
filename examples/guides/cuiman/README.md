@@ -33,13 +33,13 @@ use the cleanup calls shown in the guides.
 ## Maintenance
 
 Run `pixi run format`, `pixi run checks`, `pixi run test-cuiman`, and
-`pixi run build-docs`. Tests run offline using mocks, real App state, and small
+`pixi run doc-build`. Tests run offline using mocks, real App state, and small
 temporary Zarr datasets produced by the local process implementation. They check
 job-ID reuse, successful-result gating, request validity, cleanup, and reader
 registration. Example source is included in Cuiman coverage.
 
 Keep snippet names stable. Documentation builds validate includes but never
-execute examples. Inspect the rendered guides with `pixi run serve-docs`.
+execute examples. Inspect the rendered guides with `pixi run doc-serve`.
 
 ## Static image provenance
 
