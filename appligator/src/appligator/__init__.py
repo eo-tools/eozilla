@@ -4,9 +4,14 @@
 
 from importlib.metadata import version
 
+from .config import GeneratorConfig
+from .generator import Generator
+
 __version__ = version("appligator")
 
 
 __all__ = [
+    "Generator",
+    "GeneratorConfig",
     "__version__",
 ]

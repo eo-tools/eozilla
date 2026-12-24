@@ -3,8 +3,8 @@
 #  https://opensource.org/license/apache-2-0.
 
 site_name: Eozilla 🦖
-repo_url: https://github.com/eo-tools/eozilla
-repo_name: eo-tools/eozilla
+repo_url: https://github.com/eozilla/eozilla
+repo_name: eozilla/eozilla
 
 copyright: Copyright &copy; 2026 Eozilla Team
 
@@ -117,7 +117,7 @@ markdown_extensions:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/eo-tools/eozilla
+      link: https://github.com/eozilla/eozilla
     - icon: fontawesome/brands/python
       link: https://pypi.org/project/eozilla/
   footer_links:
