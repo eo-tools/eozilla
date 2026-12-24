@@ -12,10 +12,9 @@ Procodile supplies the first adapter for Python workflows. Wraptile exercises
 it through the existing thread and process executors. Appligator generators
 resolve the source needed to generate their artifacts.
 
-EOAP execution and CWL-to-Airflow generation are future scenarios. They
-exercise different parts of the design. An EOAP execution backend would
-implement the Gavicore execution contracts. A CWL-to-Airflow generator would
-resolve CWL definitions as its own source.
+The existing EOAP service in `eozilla-cwltool` is the reference for a later
+adapter to the Gavicore execution contracts. A future CWL-to-Airflow generator
+would resolve CWL definitions as its own source independently of that adapter.
 
 ## Starting point on `main`
 
@@ -40,7 +39,7 @@ the current Python API.
 | **wraptile** | Owns OGC routes, job IDs, run retention and dismissal, and HTTP error mapping. The service submits through `ExecutableProcess` and reads status and results through `ProcessRun`. Wraptile supplies the Python scheduling function, manages worker pools, and reconciles worker results. |
 | **appligator** | Owns the `Generator` interface, plugin discovery, and the generation CLI. Each generator declares and resolves its own source. The Airflow generator consumes Python workflow definitions. A future EOAP generator can declare the source it needs to produce an application package. |
 | **cuiman** | Owns the OGC API clients and job monitoring. Uses Gavicore request and response models over HTTP. |
-| **eozilla-eoap** | CWL package validation, persistent deployment, replacement and undeployment, CWL execution, and artifact management. A future adapter would implement the Gavicore execution interfaces. |
+| **eozilla-cwltool** | Owns CWL package validation, deployment storage and access policy, CWL execution and runtime configuration, and artifact management. A future adapter would implement the Gavicore execution interfaces. |
 
 ### Key relationships
 
@@ -361,12 +360,37 @@ alias is imported, the legacy registry is constructed, or its resolver is
 called explicitly. Document the import, job and generator migrations in the
 changelog.
 
-## EOAP migration
+## Integration with `eozilla-cwltool`
 
-These examples illustrate a future execution backend for design review.
-The first Eozilla implementation uses the Python backend.
+The roadmap proposes harmonizing the duplicated process, job, and registry
+code. The shared Gavicore contracts give the Python and CWL services a common
+way to discover, submit, and track work. Procodile and `eozilla-cwltool` can
+keep the code that prepares and executes their respective jobs. Compare the
+existing EOAP interfaces with these contracts before moving shared code into
+core. Once both backends use the contracts, evaluate which run-handling code
+can be shared in Wraptile.
+[Proposed roadmap](https://github.com/eozilla/eozilla-cwltool/blob/df4d130bced1d267485f7fa77126ae9b53f2f43b/docs/development-roadmap.md#harmonization-with-the-core-eozilla-repository)
 
-EOAP already separates deployed CWL definitions from their executions. `EoapProcess.description` supplies OGC metadata. `LocalEaopRegistry` loads and mutates deployed packages, and `LocalEoapService` builds an EOAP-specific job that stages artifacts and invokes the CWL runner. A live adapter can expose the same definitions through the gavicore registry while deploy, replace, undeploy, and formal package responses continue to use EOAP's own registry. [EOAP process](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/eoap_process.py) · [EOAP registry](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/local_eoap_registry.py) · [EOAP service](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py)
+| Roadmap area | Fit with the execution interfaces |
+| --- | --- |
+| Process descriptions and input models | `ExecutableProcess` exposes the OGC description and submission. `EoapProcess` owns CWL-to-OGC schema conversion and creation of its Pydantic input model. |
+| Jobs, runners, and runtime configuration | The EOAP adapter returns a `ProcessRun` backed by its existing `Job`. The job uses `Runner.run()` to execute CWL. Runner configuration belongs to `eozilla-cwltool`. |
+| Registry persistence and access management | `ProcessRegistry` gives execution consumers a read-only view over the EOAP registry. The EOAP service owns deployment CRUD and applies its access policy at the service boundary. The registry owns storage and transaction semantics. |
+| Service and artifact lifecycle | `LocalEoapService` continues to use `ServiceBase` and `DruService`. The CWL service owns stage-in, output selection, publication, and cleanup through its job and artifact manager. The run handle exposes status and `JobResults`. |
+
+Core implementation starts with the Python adapter and exercises the shared
+contract with an extension-supplied executable. Adopting it in the EOAP
+service is a follow-up. The roadmap's runtime configuration, STAC handling,
+result publication, access management, and OGC conformance work belong in
+`eozilla-cwltool` and can proceed independently. For example, the EOAP adapter
+can expose the currently supported results through `ProcessRun`. As the
+service adds output filtering and remote publication, a successful run exposes
+`JobResults` with the requested outputs and usable published references.
+
+The examples use the current `eozilla_eoap` import namespace and file-backed
+registry in `eozilla-cwltool`. The EOAP service continues to read the deployed
+package directly when serving the formal package response.
+[EOAP process](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/eoap_process.py) · [EOAP registry](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/local_eoap_registry.py) · [EOAP service](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py)
 
 ### Migration code for the executable registry
 
@@ -494,7 +518,20 @@ def _start_eoap(
     return EoapRun(job, completion)
 ```
 
-The current worker re-resolves by process ID, and the runner reads `process.source` during execution. The adapter must pin the CWL bytes as well as the Python definition. This example uses a service-local lock shared by deployment, replacement, undeployment, and snapshot creation. Use the same storage-level synchronization as deployment if several server processes share the registry. A stale selection raises a conflict before acceptance and the caller can retry. A missing entry still follows the service's 404 path. [EOAP worker](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py#L495) · [CWL runner](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/cwltool/runner.py#L263)
+The current worker re-resolves by process ID, and the runner reads
+`process.source` during execution. Before accepting a run, the adapter must
+retain the selected deployment and its self-contained packed CWL. Future
+deployment request formats can resolve to the same packed CWL representation.
+[EOAP worker](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py#L495) · [CWL runner](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/cwltool/runner.py#L263)
+
+The example below is for a single service instance using `LocalEaopRegistry`.
+It uses a service-local lock shared by deploy, replace, undeploy, and snapshot
+creation. The object's identity stands for the deployment selected at lookup.
+A stale selection raises a conflict before acceptance and the caller can retry.
+A missing entry follows the service's 404 path. With the roadmap's planned
+database-backed registry, acquire a stable deployment revision and coordinate
+its retention with the registry's replacement and removal transactions. The
+worker must be able to read that revision's CWL until the run finishes.
 
 `copyfile()` snapshots the CWL bytes for the run. `dataclasses.replace()`
 creates a new `EoapProcess` with that snapshot's URI. The registry entry keeps
@@ -568,4 +605,9 @@ Switch EOAP status and results handlers to the run map. Keep the EOAP-specific d
 - **Appligator** generates DAGs with the expected Python callable references from workflows
   resolved through either reference form. A generator with an independently defined source
   type can be selected and invoked through the same CLI.
-- **Later EOAP migration** deploys a packed CWL, describes and runs it, then replaces or undeploys it while an earlier run is queued. A new submission sees the change and the earlier run still uses its pinned package. Exercise both pools, status, successful results, dismissal and artifact cleanup.
+- **Later `eozilla-cwltool` adapter** deploys a packed CWL through the existing
+  EOAP service, describes and submits it through the executable view, and reads
+  status and results through `ProcessRun`. Replace or undeploy the package
+  while an earlier run is queued. A new submission sees the committed change
+  and the earlier run still uses its pinned package. Exercise both pools,
+  dismissal, and artifact cleanup.
