@@ -117,7 +117,13 @@ classDiagram
 
 ## Public contract
 
-`ProcessRegistry` is a read-only mapping interface for executable process definitions. `ProcessCatalog` is the description-only mapping for consumers that need metadata. A registry can be backed by a mutable or persistent store. A catalog derived from a registry can be a live view with descriptions obtained on lookup.
+`ProcessRegistry` uses Python's read-only `Mapping` interface so consumers can list
+executable processes and look them up by ID using ordinary mapping operations.
+A dictionary or a live view over a deployment registry can supply that
+interface. Authoring and deployment operations belong to the owning registry.
+`ProcessCatalog` is the description-only mapping for consumers that need
+metadata. A catalog derived from a registry can be a live view with descriptions
+obtained on lookup.
 
 ```python
 from collections.abc import Mapping
@@ -178,7 +184,7 @@ ProcessCatalog: TypeAlias = Mapping[str, ProcessDescription]
 
 - The registry key matches the process description's `id`. Status snapshots use that process ID and the job ID supplied to `submit()`. An adapter may track a different backend ID internally.
 - `ExecutionRequest` remains the CLI and client input model. Its process ID selects the entry and `to_process_request()` normalizes the inputs before submission. An HTTP execution route already obtains the ID from the URL and passes the existing `ProcessRequest` body through.
-- `submit()` validates inputs before acceptance and returns a run handle once accepted. Each adapter translates its backend's input validation errors into `gavicore.execution.InvalidProcessRequest` with a caller-facing message. The service maps that exception to HTTP 400 and registers only accepted runs. Execution failures after acceptance appear in the run's status.
+- `submit()` validates inputs before acceptance and returns a run handle once accepted. Each adapter prepares work in the form its backend accepts and translates input validation errors into `gavicore.execution.InvalidProcessRequest` with a caller-facing message. The service maps that exception to HTTP 400 and registers only accepted runs. Execution failures after acceptance appear in the run's status.
 - `get_results()` may perform I/O to read published outputs. Consumers check for `successful` first. A local adapter publishes successful status together with usable results. If a dismissed run is removed from the service, late completion cannot put it back.
 - `request_cancel()` requests cancellation. The run can continue until its backend honors the request. The service owns the OGC dismissal response and retention policy. The Python adapter keeps the current cooperative cancellation and queued-future cancellation behavior.
 
@@ -288,31 +294,31 @@ sequenceDiagram
 
 ### Scheduling a local Python workflow
 
-For a valid request, `WorkflowProcess` prepares the job, then calls the method
-that Wraptile supplied when it created the adapter.
+`WorkflowProcess.submit()` validates the request and prepares the Python job.
+It calls the injected `_schedule_python_job` method, which queues work in
+Wraptile's worker pool and returns a concrete `ProcessRun` implementation on
+acceptance. `submit()` returns that same run handle to `LocalService`, which
+retains it by job ID.
 
 ```mermaid
 sequenceDiagram
     participant Service as LocalService
     participant Process as WorkflowProcess
-    participant Worker
-    participant Run as ProcessRun
+    participant Scheduler as Wraptile scheduler
+    participant Worker as Worker pool
 
     Service->>Process: Inject _schedule_python_job
     Service->>Process: submit(request, job_id)
-    Process->>Process: Prepare Python job
-    Process->>Service: schedule(job, request)
+    Process->>Process: Validate inputs and prepare Python job
+    Process->>Scheduler: schedule(job, request)
     alt Thread pool
-        Service->>Worker: Queue the prepared job
+        Scheduler->>Worker: Queue the prepared job
     else Process pool
-        Service->>Worker: Queue reference, IDs, and request
+        Scheduler->>Worker: Queue reference, IDs, and request
     end
-    Service-->>Process: ProcessRun on acceptance
-    Process-->>Service: Return the run handle
-
-    Worker->>Worker: Run workflow
-    Worker-->>Service: Final status and any results
-    Service->>Run: Publish completion
+    Scheduler-->>Process: ProcessRun on acceptance
+    Process-->>Service: Return the same ProcessRun
+    Service->>Service: Retain the run by job ID
 ```
 
 ## Appligator integration
@@ -342,7 +348,7 @@ a source appropriate to the artifacts they produce.
 | `registry.get_workflow(id)` and `registry.workflows()` | Use `registry[id]` and the workflow mapping itself. |
 | `registry[id].description` and other OGC metadata access through the facade | Type the consumer as `gavicore.execution.ProcessCatalog` and supply `registry.process_catalog` or another description mapping. |
 | `Job.create(registry[id], request)` with a `Process` facade | Pass the `Workflow` from the workflow mapping to `Job.create()`. |
-| Code that lists and submits executable processes | Type the consumer as `gavicore.execution.ProcessRegistry` and bind workflow definitions to the execution backend. |
+| Code that lists and submits executable processes | Type the consumer as `gavicore.execution.ProcessRegistry`. For Python workflows, wrap each `Workflow` in a `WorkflowProcess` with the backend's scheduling callable. |
 | Installed registry names and `module:attribute` references | Use `WorkflowRegistry.resolve_reference()`. Keep `eozilla.procodile.process_registries` and accept legacy and new registry exports. Unwrap legacy exports without copying their workflows. |
 | An Appligator plug-in that implements `resolve_registry()` or takes a registry in `generate()` | Implement `resolve_source()` and declare the type passed to `generate()`. |
 
@@ -360,11 +366,16 @@ changelog.
 These examples illustrate a future execution backend for design review.
 The first Eozilla implementation uses the Python backend.
 
-EOAP already separates deployed CWL definitions from their executions. `EoapProcess.description` supplies OGC metadata. `LocalEaopRegistry` loads and mutates deployed packages, and `LocalEoapService` builds an EOAP-specific job that stages artifacts and invokes the CWL runner. A live adapter can expose the same definitions through the gavicore registry while deploy, replace, undeploy, and formal package responses continue to use EOAP's own registry. [EOAP process](https://github.com/eo-tools/eozilla-eoap/blob/main/src/eozilla_eoap/procolike/eoap_process.py) · [EOAP registry](https://github.com/eo-tools/eozilla-eoap/blob/main/src/eozilla_eoap/procolike/local_eoap_registry.py) · [EOAP service](https://github.com/eo-tools/eozilla-eoap/blob/main/src/eozilla_eoap/service/eoap_service.py)
+EOAP already separates deployed CWL definitions from their executions. `EoapProcess.description` supplies OGC metadata. `LocalEaopRegistry` loads and mutates deployed packages, and `LocalEoapService` builds an EOAP-specific job that stages artifacts and invokes the CWL runner. A live adapter can expose the same definitions through the gavicore registry while deploy, replace, undeploy, and formal package responses continue to use EOAP's own registry. [EOAP process](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/eoap_process.py) · [EOAP registry](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/procolike/local_eoap_registry.py) · [EOAP service](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py)
 
 ### Migration code for the executable registry
 
-Add the following adapter in the EOAP service package once the gavicore contracts exist. `start` is the service's extracted job factory and scheduler. Keeping the map live lets DRU endpoints continue writing to the original registry.
+Add the following adapter in the EOAP service package once the gavicore
+contracts exist. `EoapExecutables` provides the `ProcessRegistry` view over
+`LocalEaopRegistry`. Each lookup wraps the currently deployed `EoapProcess` with
+`start`, the service's extracted job factory and scheduler. The deployment
+endpoints write to `LocalEaopRegistry`, so subsequent lookups see replacements
+and removals.
 
 ```python
 from collections.abc import Callable, Iterator, Mapping
@@ -483,7 +494,12 @@ def _start_eoap(
     return EoapRun(job, completion)
 ```
 
-The current worker re-resolves by process ID, and the runner reads `process.source` during execution. The adapter must pin the CWL bytes as well as the Python definition. This example uses a service-local lock shared by deployment, replacement, undeployment, and snapshot creation. Use the same storage-level synchronization as deployment if several server processes share the registry. A stale selection raises a conflict before acceptance and the caller can retry. A missing entry still follows the service's 404 path. [EOAP worker](https://github.com/eo-tools/eozilla-eoap/blob/main/src/eozilla_eoap/service/eoap_service.py#L496) · [CWL runner](https://github.com/eo-tools/eozilla-eoap/blob/main/src/eozilla_eoap/cwltool/runner.py#L263)
+The current worker re-resolves by process ID, and the runner reads `process.source` during execution. The adapter must pin the CWL bytes as well as the Python definition. This example uses a service-local lock shared by deployment, replacement, undeployment, and snapshot creation. Use the same storage-level synchronization as deployment if several server processes share the registry. A stale selection raises a conflict before acceptance and the caller can retry. A missing entry still follows the service's 404 path. [EOAP worker](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/service/eoap_service.py#L495) · [CWL runner](https://github.com/eozilla/eozilla-cwltool/blob/main/src/eozilla_eoap/cwltool/runner.py#L263)
+
+`copyfile()` snapshots the CWL bytes for the run. `dataclasses.replace()`
+creates a new `EoapProcess` with that snapshot's URI. The registry entry keeps
+its deployed URI. The new instance shares the input model class and description,
+which the job reads during execution.
 
 ```python
 from collections.abc import Iterator
